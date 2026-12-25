@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "admin": "node --no-warnings scripts/admin.mjs",
+    "test": "node --no-warnings --test \"tests/*.test.mjs\"",
+    "admin":"node --no-warnings scripts/admin.mjs",
     "demo": "node --no-warnings scripts/demo.mjs",
     "demo:retirer": "node --no-warnings scripts/demo.mjs retirer"
   },
