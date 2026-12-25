@@ -23,8 +23,8 @@ const nextConfig = {
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       ],
     },
-    { source: "/reservation/:path*", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
-    { source: "/:lang(en|es|ar)/reservation/:path*", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+    // Their address holds a secret
+    ...["/reservation/:path*", "/confirmer", "/mot-de-passe"].flatMap((source) => [source, `/:lang(en|es|ar)${source}`]).map((source) => ({ source, headers: [{ key: "Referrer-Policy", value: "no-referrer" }] })),
   ],
 };
 export default nextConfig;

@@ -34,13 +34,15 @@ beforeCleanup(async () => {
   await new Promise((resolve) => (server.exitCode === null ? server.once("exit", resolve) : resolve()));
 });
 
-function session(userId) {
+function session(id, table = "sessions") {
   const token = randomBytes(32).toString("base64url");
   const db = new DatabaseSync(path.join(dir, "hellorabat.db"), { timeout: 5000 });
-  db.prepare("INSERT INTO sessions VALUES (?, ?, '2999-01-01')").run(createHash("sha256").update(token).digest("hex"), userId);
+  if (table === "client_sessions") db.prepare("INSERT INTO clients (id, name, email, password, email_verified_at, created_at) VALUES (?, 'Sara Cliente', 'sara@test.local', 'x', '2026-01-01', '2026-01-01') ON CONFLICT DO NOTHING").run(id);
+  db.prepare(`INSERT INTO ${table} VALUES (?, ?, '2999-01-01')`).run(createHash("sha256").update(token).digest("hex"), id);
   db.close();
   return `hellorabat-session=${token}`;
 }
+const guest = () => session(people.admin, "client_sessions"); // a guest whose number is the administrator's
 const open = (url, cookie = "") => fetch(base + url, { redirect: "manual", headers: { cookie } });
 // Next answers a refused page either with a redirect, or with a page that sends the visitor elsewhere
 async function refused(res) {
@@ -82,6 +84,41 @@ for (const who of Object.keys(people)) {
     for (const [page, allowed] of Object.entries(pages)) assert.equal(!(await refused(await open(page, cookie))), allowed.includes(who), page);
   });
 }
+
+test("un client n’ouvre rien de la gestion, ni page ni export ni envoi de photo", async () => {
+  const cookie = guest();
+  for (const page of [...Object.keys(pages), "/gestion/export/reservations", `/gestion/export/commissions/${people.carim}`]) assert.ok(await refused(await open(page, cookie)), page);
+  const upload = await fetch(`${base}/api/gestion/photos?appartement=${flats.agdal}`, { method: "POST", body: "x", headers: { cookie, origin: base } });
+  assert.equal(upload.status, 403);
+});
+
+test("mon compte : ouvert au client seulement", async () => {
+  for (const lang of ["", "/en", "/es", "/ar"]) {
+    const mine = await open(`${lang}/mon-compte`, guest());
+    assert.equal(mine.status, 200);
+    assert.match(await mine.text(), /sara@test\.local/);
+    assert.ok(await refused(await open(`${lang}/mon-compte`)), "sans connexion");
+    assert.ok(await refused(await open(`${lang}/mon-compte`, session(people.admin))), "avec un compte de l’équipe");
+  }
+});
+
+test("une seule page de connexion, chacun est renvoyé vers son espace", async () => {
+  const to = async (url, cookie) => (await open(url, cookie)).headers.get("location");
+  assert.equal(await to("/gestion/connexion"), "/connexion");
+  assert.equal(await to("/gestion"), "/connexion");
+  assert.equal(await to("/connexion", session(people.admin)), "/gestion");
+  assert.equal(await to("/connexion", guest()), "/mon-compte");
+  assert.equal(await to("/ar/connexion", guest()), "/ar/mon-compte");
+  for (const lang of ["", "/en", "/es", "/ar"]) for (const page of ["/connexion", "/inscription", "/mot-de-passe", "/confirmer?jeton=faux", "/mot-de-passe?jeton=faux"]) assert.equal((await open(lang + page)).status, 200, lang + page);
+});
+
+test("les pages de compte ne laissent pas fuir leur adresse et restent hors des moteurs", async () => {
+  for (const page of ["/confirmer?jeton=x", "/ar/mot-de-passe?jeton=x"]) {
+    const res = await open(page);
+    assert.equal(res.headers.get("referrer-policy"), "no-referrer");
+    assert.match(await res.text(), /name="robots" content="noindex, nofollow"/);
+  }
+});
 
 test("relevé d’un autre refusé, le sien accepté", async () => {
   assert.equal((await open(`/gestion/export/commissions/${people.omar}`, session(people.carim))).status, 403);

@@ -5,7 +5,8 @@ import { after } from "next/server";
 import { isDate } from "@/lib/dates";
 import { getDict } from "@/lib/i18n";
 import { blockNights, freeSlug, getApartment, syncIcal, unblock } from "@/lib/server/apartments";
-import { can, log, logIn, logOut, requireUser, roles } from "@/lib/server/auth";
+import { emailOk } from "@/lib/server/accounts";
+import { can, log, logOut, requireUser, roles } from "@/lib/server/auth";
 import { cancelBooking, createBooking, payCommissions, setPaid, setReferrer } from "@/lib/server/bookings";
 import { all, dataDir, get, isDuplicate, nowIso, run, tx } from "@/lib/server/db";
 import { removePhoto } from "@/lib/server/files";
@@ -31,15 +32,9 @@ function whole(text, min = 0, max = 1_000_000) {
 
 /* ---------- session ---------- */
 
-export async function login(_, data) {
-  const error = await logIn(String(data.get("email") ?? "").slice(0, 160), String(data.get("password") ?? "").slice(0, 200));
-  if (error) return fail(error);
-  redirect("/gestion");
-}
-
 export async function logout() {
   await logOut();
-  redirect("/gestion/connexion");
+  redirect("/connexion");
 }
 
 export async function changePassword(_, data) {
@@ -417,7 +412,6 @@ export async function pay(userId, _, data) {
 
 /* ---------- team ---------- */
 
-const emailOk = (email) => /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]{2,}$/.test(email);
 const brings = (role) => role === "commercial" || role === "courtier";
 
 async function newCode(name) {

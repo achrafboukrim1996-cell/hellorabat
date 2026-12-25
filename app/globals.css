@@ -82,10 +82,10 @@ strong { font-weight: 600; }
 .header-in { display: flex; align-items: center; gap: 16px; height: var(--header); padding-inline: var(--g); }
 .header-logo { display: flex; margin-inline-end: auto; }
 .header-tools { display: flex; align-items: center; gap: 8px; }
-.nav, .header-book { display: none; }
-.nav a, .langs-btn { padding: 12px 12px; font-size: 15px; font-weight: 500; white-space: nowrap; }
-.nav a span, .langs-btn span { padding-bottom: 5px; border-bottom: 1px solid transparent; transition: border-color .2s; }
-.nav a:hover span, .nav a[aria-current] span, .langs-btn:hover span, .langs-btn[aria-expanded="true"] span { border-color: currentColor; }
+.nav, .header-book, .header-account { display: none; }
+.nav a, .langs-btn, .header-account { padding: 12px 12px; font-size: 15px; font-weight: 500; white-space: nowrap; }
+.nav a span, .langs-btn span, .header-account span { padding-bottom: 5px; border-bottom: 1px solid transparent; transition: border-color .2s; }
+.nav a:hover span, .nav a[aria-current] span, .langs-btn:hover span, .langs-btn[aria-expanded="true"] span, .header-account:hover span, .header-account[aria-current] span { border-color: currentColor; }
 .langs { position: relative; }
 .langs-list { position: absolute; top: calc(100% + 8px); inset-inline-end: -14px; width: 220px; padding: 8px; border-radius: var(--round); background: #fff; color: var(--ink); box-shadow: 0 2px 8px rgb(17 17 17 / .06), 0 24px 56px -16px rgb(17 17 17 / .28); animation: pop .16s ease-out; }
 .langs-list a { border-radius: 10px; display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding-inline: 12px; font-size: 15px; }
@@ -97,6 +97,7 @@ strong { font-weight: 600; }
 @media (min-width: 1160px) {
   .nav { display: flex; }
   .header-tools { gap: 12px; }
+  .header-account { display: block; }
   .header-book { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 24px; border-radius: 999px; background: var(--brand); color: #fff; font-size: 15px; font-weight: 600; transition: background-color .25s; }
   .header-book:hover { background: var(--brand-hover); }
   .langs-list { inset-inline-end: 0; }
@@ -575,6 +576,27 @@ strong { font-weight: 600; }
 @media (min-width: 640px) { .contact-form { grid-template-columns: 1fr 1fr; } .contact-form .is-full { grid-column: 1 / -1; } .contact-form .btn { width: auto; } }
 @media (max-width: 639px) { .contact-form .btn { width: 100%; } }
 @media (min-width: 1024px) { .contact { grid-template-columns: 1fr 1.08fr; padding-block: 72px 80px; } .contact-form { padding-top: 8px; } }
+
+/* ---------- accounts ---------- */
+.account { min-height: 58svh; align-content: start; }
+.account-sent { max-width: 40ch; font-size: 19px; outline: 0; }
+.account-links { display: flex; flex-wrap: wrap; gap: 14px 28px; margin-top: 28px; }
+.account .account-links { max-width: none; font-size: 17px; color: var(--ink); }
+.mine { max-width: 1040px; min-height: 58svh; padding: 48px var(--g) 96px; margin-inline: auto; }
+.mine-lead { margin-top: 20px; color: var(--muted); overflow-wrap: anywhere; }
+.mine section { margin-top: 56px; }
+.mine-none { margin-top: 48px; }
+.mine-none p { margin-bottom: 24px; font-size: 19px; }
+.mine ul { margin-top: 20px; border-top: 1px solid var(--line); }
+.mine li { display: grid; grid-template-columns: 96px 1fr; gap: 8px 20px; align-items: center; padding-block: 20px; border-bottom: 1px solid var(--line); }
+.mine li .link { grid-column: 2; justify-self: start; }
+.mine-photo { position: relative; align-self: start; aspect-ratio: 1; overflow: hidden; border-radius: 12px; background: var(--soft); }
+.mine-photo img { object-fit: cover; }
+.mine h3 { font-family: var(--display); font-size: 1.5rem; font-weight: 600; line-height: calc(1.15 + var(--lead)); }
+.mine li p { color: var(--muted); font-size: 15px; }
+.mine li strong { color: var(--ink); font-weight: 600; }
+.mine > .account-links { margin-top: 56px; }
+@media (min-width: 768px) { .mine { padding-top: 72px; } .mine li { grid-template-columns: 140px 1fr auto; column-gap: 28px; } .mine li .link { grid-column: auto; } .mine-photo { aspect-ratio: 4 / 3; } }
 
 .credits { max-width: 860px; padding: 48px var(--g) 80px; }
 .credits ul { margin: 40px 0 28px; border-top: 1px solid var(--line); }

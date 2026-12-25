@@ -211,8 +211,6 @@ a.g-plan-bar:hover { background: var(--brand-hover); }
 .g-legend { display: flex; flex-wrap: wrap; gap: 6px 24px; font-size: 15px; }
 .g-legend span::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-inline-end: 8px; vertical-align: -2px; }
 
-.g-login { display: grid; align-content: center; gap: 24px; width: 100%; max-width: 420px; min-height: 100svh; margin-inline: auto; padding: 40px 20px; }
-.g-login > a { justify-self: start; }
 
 /* ---------- corners, as on the public site ---------- */
 .g-card, .g-list, .g-flats, .g-table, .g-figures, .g-warnings, .g-plan, .g-drop, .g-estimate, .g-secret { border-radius: 16px; }

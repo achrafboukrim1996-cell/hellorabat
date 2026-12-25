@@ -10,7 +10,7 @@ import Logo from "./Logo";
 // Pages that open on a large photo with the booking form: the WhatsApp button waits until the visitor scrolls
 const onPhoto = (path) => path === "/" || /^\/appartements\/./.test(path);
 
-export default function Header({ lang, t, links, strip, languages }) {
+export default function Header({ lang, t, links, account, strip, languages }) {
   const path = stripLang(usePathname());
   const { short } = languages.find((l) => l.lang === lang);
   const [scrolled, setScrolled] = useState(false);
@@ -51,6 +51,7 @@ export default function Header({ lang, t, links, strip, languages }) {
           {links.map((l) => <Link key={l.href} href={l.href} aria-current={l.href === href(lang, path) ? "page" : undefined}><span>{l.label}</span></Link>)}
         </nav>
         <div className="header-tools">
+          <Link href={account.href} prefetch={false} className="header-account" aria-current={account.href === href(lang, path) ? "page" : undefined}><span>{account.label}</span></Link>
           <div className="langs" ref={langBox}>
             <button type="button" className="langs-btn" aria-expanded={langOpen} aria-controls="langues" aria-label={`${short}, ${t.language}`} onClick={() => setLangOpen(!langOpen)}>
               <span>{short}</span>
@@ -92,7 +93,7 @@ export default function Header({ lang, t, links, strip, languages }) {
           ))}
         </ul>
         <ul className="menu-links">
-          {links.map((l) => <li key={l.href}><Link href={l.href} className="t-heading" onClick={closeMenu}>{l.label}</Link></li>)}
+          {[...links, account].map((l) => <li key={l.href}><Link href={l.href} prefetch={l === account ? false : undefined} className="t-heading" onClick={closeMenu}>{l.label}</Link></li>)}
         </ul>
       </dialog>
     </header>
