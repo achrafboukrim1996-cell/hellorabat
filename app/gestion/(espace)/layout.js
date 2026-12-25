@@ -2,6 +2,7 @@ import Link from "next/link";
 import { logout } from "@/app/gestion/actions";
 import Logo from "@/components/Logo";
 import Nav from "@/components/gestion/Nav";
+import { waitingAffiliates } from "@/lib/server/affiliates";
 import { can, requireUser, roles } from "@/lib/server/auth";
 import { get } from "@/lib/server/db";
 
@@ -11,6 +12,7 @@ const sections = [
   ["tasks", "/gestion/taches", "Tâches"],
   ["apartments", "/gestion/appartements", "Appartements"],
   ["commissions", "/gestion/commissions", "Commissions"],
+  ["affiliates", "/gestion/affilies", "Affiliés"],
   ["messages", "/gestion/messages", "Messages"],
   ["team", "/gestion/equipe", "Équipe"],
   ["history", "/gestion/historique", "Historique"],
@@ -20,10 +22,14 @@ const sections = [
 // The menu only shows what the role can open. The pages check again by themselves.
 export default async function Layout({ children }) {
   const user = await requireUser();
-  const unread = can(user, "messages") ? (await get("SELECT COUNT(*) AS n FROM messages WHERE read_at IS NULL")).n : 0;
+  // What waits for an answer, shown as a number next to the section
+  const counts = {
+    messages: can(user, "messages") ? (await get("SELECT COUNT(*) AS n FROM messages WHERE read_at IS NULL")).n : 0,
+    affiliates: can(user, "affiliates") ? await waitingAffiliates() : 0,
+  };
   const items = [
     { href: "/gestion", label: "Accueil" },
-    ...sections.filter(([section]) => can(user, section)).map(([section, href, label]) => ({ href, label, count: section === "messages" ? unread : 0 })),
+    ...sections.filter(([section]) => can(user, section)).map(([section, href, label]) => ({ href, label, count: counts[section] ?? 0 })),
   ];
 
   return (

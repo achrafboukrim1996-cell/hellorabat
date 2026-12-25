@@ -8,22 +8,22 @@ import { money } from "@/lib/pricing";
 import { href } from "@/lib/routes";
 import { readLink } from "@/lib/server/accounts";
 import { publicApartments } from "@/lib/server/apartments";
-import { currentClient, currentUser } from "@/lib/server/auth";
+import { currentAffiliate, currentClient, currentUser } from "@/lib/server/auth";
 import { clientBookings } from "@/lib/server/bookings";
 import { mailReady } from "@/lib/server/mail";
 import AccountForm from "../AccountForm";
 import Photo from "../Photo";
 
-const email = (t) => ({ name: "email", type: "email", label: t.account.email, autoComplete: "username", dir: "ltr", maxLength: 160, required: true });
-const password = (label, autoComplete) => ({ name: "password", type: "password", label, autoComplete, dir: "ltr", maxLength: 200, required: true });
-const common = (t, lang) => ({ errors: t.account.errors, sending: t.checkout.sending, hidden: { lang } });
+export const email = (t) => ({ name: "email", type: "email", label: t.account.email, autoComplete: "username", dir: "ltr", maxLength: 160, required: true });
+export const password = (label, autoComplete, name = "password") => ({ name, type: "password", label, autoComplete, dir: "ltr", maxLength: 200, required: true });
+export const common = (t, lang) => ({ errors: t.account.errors, sending: t.checkout.sending, hidden: { lang } });
 
-function Shell({ title, lead, children }) {
+export function Shell({ title, lead, children }) {
   return (
     <section className="contact account">
       <div>
         <h1 className="t-title">{title}</h1>
-        <p>{lead}</p>
+        {lead && <p>{lead}</p>}
       </div>
       <div>{children}</div>
     </section>
@@ -31,8 +31,9 @@ function Shell({ title, lead, children }) {
 }
 
 // Somebody already logged in goes straight to their own space
-async function skipIfLoggedIn(lang) {
+export async function skipIfLoggedIn(lang) {
   if (await currentUser()) redirect("/gestion");
+  if (await currentAffiliate()) redirect(href(lang, "/affilie"));
   if (await currentClient()) redirect(href(lang, "/mon-compte"));
 }
 
@@ -46,6 +47,7 @@ export async function LoginPage({ lang }) {
         <p className="account-links">
           <Link className="link" href={href(lang, "/mot-de-passe")}>{w.forgot}</Link>
           <Link className="link" href={href(lang, "/inscription")}>{w.create}</Link>
+          <Link className="link" href={href(lang, "/devenir-affilie")}>{t.footer.affiliate}</Link>
         </p>
       </AccountForm>
     </Shell>
@@ -116,7 +118,7 @@ export async function MyAccountPage({ lang }) {
       {groups.map(([title, list]) => list.length > 0 && (
         <section key={title}>
           <h2 className="t-heading">{title}</h2>
-          <ul>
+          <ul className="mine-list">
             {list.map((b) => {
               const photo = apartments.find((a) => a.id === b.apartment_id)?.photos[0];
               const status = statusOf(b);

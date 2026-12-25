@@ -1,19 +1,12 @@
-import { headers } from "next/headers";
 import Link from "next/link";
 import { deleteApartmentRate, pay, saveApartmentRate, saveRate } from "@/app/gestion/actions";
 import { money } from "@/lib/pricing";
 import { commissionLines, rateLabel } from "@/lib/server/bookings";
 import { all, get } from "@/lib/server/db";
-import { site } from "@/lib/site";
+import { publicAddress } from "@/lib/server/referral";
 import ActionForm from "./ActionForm";
 import CopyButton from "./CopyButton";
 import { Card, Empty, Rate, Save, Select, Tag, day } from "./ui";
-
-// The address people really use, unless the public one is set
-export async function publicAddress() {
-  const h = await headers();
-  return site.url || process.env.NEXT_PUBLIC_SITE_URL || `${h.get("x-forwarded-proto") ?? "http"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
-}
 
 // What one person brought and earned. Only an administrator changes rates and marks commissions as paid.
 export default async function CommissionSheet({ personId, admin }) {

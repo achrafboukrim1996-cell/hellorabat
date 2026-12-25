@@ -49,6 +49,21 @@ test("aucune donnée existante perdue ni modifiée", async () => {
   db.close();
 });
 
+test("les courtiers deviennent des affiliés, avec leur code et leurs taux", async () => {
+  const { dir, db } = await filled();
+  db.exec("INSERT INTO users (id, name, role, active, code, created_at) VALUES (9, 'Ancien Courtier', 'courtier', 0, 'ANCIEN222', '2026-02-02')");
+  migrate(db, dir, migrations.slice(0, 1)); // a site that already had the first migration, like the one in service
+  const before = content(db, ["users", "apartment_rates", "bookings"]);
+  migrate(db, dir);
+  assert.deepEqual(db.prepare("SELECT user_id, status, email_verified_at IS NOT NULL AS confirmed FROM affiliates ORDER BY user_id").all().map((r) => ({ ...r })), [
+    { user_id: people.omar, status: "active", confirmed: 1 },
+    { user_id: 9, status: "suspended", confirmed: 0 },
+  ]);
+  assert.deepEqual(content(db, ["users", "apartment_rates", "bookings"]), before);
+  assert.equal(fs.readdirSync(path.join(dir, "sauvegardes")).length, 2, "une sauvegarde avant chacune");
+  db.close();
+});
+
 test("la sauvegarde faite avant contient l’ancienne base complète", async () => {
   const { dir, db } = await filled();
   const names = tables(db);

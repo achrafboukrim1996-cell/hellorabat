@@ -17,13 +17,15 @@ const topics = [
   ["ac", "Envoyer la confirmation au client", "Ouvrez la réservation, puis « Envoyer la confirmation sur WhatsApp ». Le message est déjà écrit, dans la langue du client."],
   ["a", "Bloquer des dates", "Dans Appartements, choisissez « Dates »."],
   ["a", "Éviter les doubles réservations avec Airbnb", "Dans Appartements, « Dates » : collez le lien du calendrier Airbnb, et donnez à Airbnb le lien du site. À faire une fois par appartement."],
-  ["a", "Ajouter un courtier", <>{go("/gestion/equipe/nouveau?role=courtier", "Ajouter un courtier")} avec son nom et son taux. Envoyez-lui son lien, affiché dans {go("/gestion/commissions", "Commissions")}.</>],
-  ["a", "Payer un courtier", <>Dans {go("/gestion/commissions", "Commissions")}, ouvrez son nom, cochez les réservations payées, puis « Marquer comme payées ».</>],
-  ["ck", "Gagner une commission", "Envoyez votre lien, affiché sur la page d’accueil. Une réservation faite dans les 30 jours qui suivent la visite vous est comptée automatiquement."],
+  ["a", "Répondre à une demande d’affiliation", <>Les demandes sont en haut de {go("/gestion/affilies", "Affiliés")}. « Valider » donne à la personne son code et son lien, « Refuser » garde son espace fermé.</>],
+  ["a", "Ajouter un affilié soi-même", <>{go("/gestion/affilies/nouveau", "Ajouter un affilié")} avec son nom et son taux. Son lien est sur sa fiche.</>],
+  ["a", "Arrêter un affilié", <>Dans {go("/gestion/affilies", "Affiliés")}, ouvrez son nom, puis « Suspendre ». Son lien ne compte plus de nouvelles réservations. « Réactiver » le remet en route.</>],
+  ["a", "Payer un affilié ou un commercial", <>Dans {go("/gestion/commissions", "Commissions")}, ouvrez son nom, cochez les réservations payées, puis « Marquer comme payées ».</>],
+  ["c", "Gagner une commission", "Envoyez votre lien, affiché sur la page d’accueil. Une réservation faite dans les 30 jours qui suivent la visite vous est comptée automatiquement."],
   ["al", "Suivre les arrivées et le ménage", <>Tout est dans {go("/gestion/taches", "Tâches")}. Touchez « C’est fait » quand c’est terminé, et « Marquer comme réglé » quand le client a payé.</>],
   ["a", "Donner un nouveau mot de passe", <>Dans {go("/gestion/equipe", "Équipe")}, ouvrez la personne, puis créez un nouveau mot de passe.</>],
 ];
-const letters = { admin: "a", commercial: "c", courtier: "k", accueil: "l" };
+const letters = { admin: "a", commercial: "c", accueil: "l" };
 
 export default async function Page() {
   const user = await requireUser();

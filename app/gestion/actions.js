@@ -6,6 +6,7 @@ import { isDate } from "@/lib/dates";
 import { getDict } from "@/lib/i18n";
 import { blockNights, freeSlug, getApartment, syncIcal, unblock } from "@/lib/server/apartments";
 import { emailOk } from "@/lib/server/accounts";
+import { keepAffiliate, newCode, readBank, setAffiliateStatus, vouchFor } from "@/lib/server/affiliates";
 import { can, log, logOut, requireUser, roles } from "@/lib/server/auth";
 import { cancelBooking, createBooking, payCommissions, setPaid, setReferrer } from "@/lib/server/bookings";
 import { all, dataDir, get, isDuplicate, nowIso, run, tx } from "@/lib/server/db";
@@ -414,14 +415,6 @@ export async function pay(userId, _, data) {
 
 const brings = (role) => role === "commercial" || role === "courtier";
 
-async function newCode(name) {
-  const base = name.normalize("NFD").replace(/[^A-Za-z ]/g, "").trim().split(" ")[0].toUpperCase().slice(0, 12) || "HR";
-  for (;;) {
-    const code = `${base}${randomCode(3, "23456789")}`;
-    if (!(await get("SELECT id FROM users WHERE code = ?", code))) return code;
-  }
-}
-
 function readPerson(data) {
   const field = reader(data);
   const person = { name: field("name", 80), email: field("email", 160).toLowerCase() || null, phone: field("phone", 40), role: field("role") };
@@ -429,47 +422,62 @@ function readPerson(data) {
   if (!Object.hasOwn(roles, person.role)) return { error: "Choisissez un rôle." };
   if (person.email && !emailOk(person.email)) return { error: "Adresse e-mail non valide." };
   if (!person.email && person.role !== "courtier") return { error: "L’e-mail est obligatoire, il sert à se connecter." };
-  return { person };
+  const bank = readBank(field("bank", 60));
+  if (bank === null) return { error: "Vérifiez le RIB : 24 chiffres, ou un IBAN." };
+  // The team form has neither field: null keeps what the affiliate had
+  return { person, details: { city: data.has("city") ? field("city", 60) : null, bank: data.has("bank") ? bank : null } };
 }
 
 export async function createPerson(_, data) {
   const user = await requireUser("team");
-  const { person, error } = readPerson(data);
+  const { person, details, error } = readPerson(data);
   if (error) return fail(error);
   const rate = brings(person.role) ? readRate(data) : { type: "percent", value: 0 };
   if (!rate) return fail(wrongRate);
   const password = person.email ? randomCode(12) : null;
   try {
-    await run(
-      "INSERT INTO users (name, email, phone, role, password, code, rate_type, rate_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-      person.name, person.email, person.phone, person.role, password && (await hashPassword(password)), brings(person.role) ? await newCode(person.name) : null, rate.type, rate.value, nowIso(),
-    );
+    const hash = password && (await hashPassword(password));
+    await tx(async (q) => {
+      const { lastInsertRowid } = await q.run(
+        "INSERT INTO users (name, email, phone, role, password, code, rate_type, rate_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        person.name, person.email, person.phone, person.role, hash, brings(person.role) ? await newCode(person.name, q) : null, rate.type, rate.value, nowIso(),
+      );
+      if (person.role === "courtier") await keepAffiliate(q, lastInsertRowid, { ...details, active: true, joins: true, vouched: Boolean(person.email) }, user);
+    });
   } catch (e) {
     if (isDuplicate(e)) return fail("Cet e-mail est déjà utilisé.");
     throw e;
   }
-  await log(user, `${roles[person.role]} ${person.name} ajouté à l’équipe`);
+  await log(user, `${roles[person.role]} ${person.name} ajouté${person.role === "courtier" ? "" : " à l’équipe"}`);
   refresh();
-  return { ok: `${person.name} est dans l’équipe.`, secret: password, email: person.email };
+  return { ok: person.role === "courtier" ? `${person.name} est affilié. Son lien est sur sa fiche.` : `${person.name} est dans l’équipe.`, secret: password, email: person.email };
 }
 
 export async function savePerson(id, _, data) {
   const user = await requireUser("team");
-  const { person, error } = readPerson(data);
+  const { person, details, error } = readPerson(data);
   if (error) return fail(error);
-  const active = data.get("active") === "1";
-  if (id === user.id && (person.role !== "admin" || !active)) return fail("Vous ne pouvez pas retirer votre propre accès.");
-  const old = await get("SELECT code FROM users WHERE id = ?", id);
+  const old = await get("SELECT role, active, email, code FROM users WHERE id = ?", id);
   if (!old) return fail("Personne introuvable.");
+  const [was, is] = [old.role === "courtier", person.role === "courtier"];
+  // The access of an affiliate follows their status, which has its own buttons
+  const active = was ? Boolean(old.active) : data.get("active") === "1";
+  if (id === user.id && (person.role !== "admin" || !active)) return fail("Vous ne pouvez pas retirer votre propre accès.");
   try {
-    await run("UPDATE users SET name = ?, email = ?, phone = ?, role = ?, active = ?, code = ? WHERE id = ?", person.name, person.email, person.phone, person.role, active ? 1 : 0, old.code ?? (brings(person.role) ? await newCode(person.name) : null), id);
+    await tx(async (q) => {
+      // No code for a request that nobody has accepted yet
+      const code = old.code ?? (brings(person.role) && (!is || active) ? await newCode(person.name, q) : null);
+      await q.run("UPDATE users SET name = ?, email = ?, phone = ?, role = ?, active = ?, code = ? WHERE id = ?", person.name, person.email, person.phone, person.role, active ? 1 : 0, code, id);
+      if (is) await keepAffiliate(q, id, { ...details, active, joins: !was, vouched: person.email && (!was || person.email !== old.email) }, user);
+    });
   } catch (e) {
     if (isDuplicate(e)) return fail("Cet e-mail est déjà utilisé.");
     throw e;
   }
-  if (!active || !person.email) await run("DELETE FROM sessions WHERE user_id = ?", id);
-  await log(user, `Fiche de ${person.name} modifiée${active ? "" : ", accès coupé"}`);
+  if ((!active && !is) || !person.email || was !== is) await run("DELETE FROM sessions WHERE user_id = ?", id);
+  await log(user, `Fiche de ${person.name} modifiée${active || is ? "" : ", accès coupé"}`);
   refresh();
+  if (was !== is) redirect(is ? `/gestion/affilies/${id}` : `/gestion/equipe/${id}`);
   return ok("Enregistré.");
 }
 
@@ -480,8 +488,19 @@ export async function resetPassword(id) {
   const password = randomCode(12);
   await run("UPDATE users SET password = ? WHERE id = ?", await hashPassword(password), id);
   await run("DELETE FROM sessions WHERE user_id = ?", id);
+  await vouchFor(id); // the owner hands the password over in person
   await log(user, `Nouveau mot de passe pour ${person.name}`);
   return { ok: "Nouveau mot de passe créé.", secret: password, email: person.email };
+}
+
+/* ---------- affiliates ---------- */
+
+// Accepts, refuses, suspends or brings back an affiliate
+export async function decideAffiliate(id, status) {
+  const user = await requireUser("affiliates");
+  const error = await setAffiliateStatus(id, status, user);
+  refresh();
+  return error ? fail(error) : null;
 }
 
 /* ---------- tasks ---------- */

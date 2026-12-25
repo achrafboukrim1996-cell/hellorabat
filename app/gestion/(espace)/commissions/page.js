@@ -21,8 +21,8 @@ export default async function Page() {
 
   return (
     <>
-      <Head title="Commissions"><Link className="btn g-btn" href="/gestion/equipe/nouveau?role=courtier">Ajouter un courtier</Link></Head>
-      {people.length === 0 ? <Empty>Aucun commercial ni courtier pour l’instant.</Empty> : (
+      <Head title="Commissions"><Link className="btn g-btn" href="/gestion/affilies/nouveau">Ajouter un affilié</Link></Head>
+      {people.length === 0 ? <Empty>Aucun commercial ni affilié pour l’instant.</Empty> : (
         <div className="g-table">
           <table>
             <thead><tr><th>Nom</th><th>Rôle</th><th className="is-num">Taux</th><th className="is-num">Réservations</th><th className="is-num">À payer</th><th className="is-num">Payé</th></tr></thead>

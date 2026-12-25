@@ -1,7 +1,7 @@
 import { arabic, sans, serif, serifArabic } from "@/lib/fonts";
 import { getDict, languageList } from "@/lib/i18n";
 import { href } from "@/lib/routes";
-import { currentClient, currentUser } from "@/lib/server/auth";
+import { currentAffiliate, currentClient, currentUser } from "@/lib/server/auth";
 import { getSettings, whatsappUrl } from "@/lib/server/settings";
 import { publicApartments } from "@/lib/server/apartments";
 import Footer from "./Footer";
@@ -11,7 +11,7 @@ import { WhatsApp } from "./Icons";
 // The page shell shared by the French routes and the translated ones.
 export default async function Document({ lang, children }) {
   const t = getDict(lang);
-  const [apartments, settings, user, client] = await Promise.all([publicApartments(), getSettings(), currentUser(), currentClient()]);
+  const [apartments, settings, user, affiliate, client] = await Promise.all([publicApartments(), getSettings(), currentUser(), currentAffiliate(), currentClient()]);
   const { whatsapp } = settings;
   const links = [
     { href: href(lang, "/appartements"), label: t.nav.apartments },
@@ -19,7 +19,10 @@ export default async function Document({ lang, children }) {
     { href: href(lang, "/galerie"), label: t.nav.gallery },
     { href: href(lang, "/contact"), label: t.nav.contact },
   ];
-  const account = user ? { href: "/gestion", label: t.footer.team } : client ? { href: href(lang, "/mon-compte"), label: t.nav.account } : { href: href(lang, "/connexion"), label: t.nav.login };
+  const account = user ? { href: "/gestion", label: t.footer.team }
+    : affiliate ? { href: href(lang, "/affilie"), label: t.nav.affiliate }
+    : client ? { href: href(lang, "/mon-compte"), label: t.nav.account }
+    : { href: href(lang, "/connexion"), label: t.nav.login };
   const strip = apartments.slice(0, 8).map((a) => ({ title: a.name, photo: a.photos[0].src, href: href(lang, `/appartements/${a.slug}`) }));
   const fonts = [sans, serif, arabic, serifArabic].map((f) => f.variable).join(" ");
 

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { addBlock, addSeason, deleteApartment, deleteSeason, removeBlock, saveIcal, saveInfo, savePrices, setStatus } from "@/app/gestion/actions";
 import ActionForm from "@/components/gestion/ActionForm";
-import { publicAddress } from "@/components/gestion/CommissionSheet";
+import { publicAddress } from "@/lib/server/referral";
 import CopyButton from "@/components/gestion/CopyButton";
 import PhotoManager from "@/components/gestion/PhotoManager";
 import { Area, Card, Empty, Field, Head, Save, Tag, day, moment } from "@/components/gestion/ui";

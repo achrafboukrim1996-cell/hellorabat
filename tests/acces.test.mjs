@@ -51,15 +51,20 @@ async function refused(res) {
 }
 
 const pages = {
-  "/gestion": ["admin", "carim", "omar", "aya"],
+  "/gestion": ["admin", "carim", "aya"],
   "/gestion/reservations": ["admin", "carim"],
   "/gestion/reservations/nouvelle": ["admin", "carim"],
   "/gestion/planning": ["admin", "carim", "aya"],
   "/gestion/taches": ["admin", "aya"],
   "/gestion/appartements": ["admin"],
   [`/gestion/appartements/${flats.agdal}`]: ["admin"],
-  "/gestion/commissions": ["admin", "carim", "omar"],
+  "/gestion/commissions": ["admin", "carim"],
   [`/gestion/commissions/${people.carim}`]: ["admin"],
+  "/gestion/affilies": ["admin"],
+  "/gestion/affilies/nouveau": ["admin"],
+  [`/gestion/affilies/${people.omar}`]: ["admin"],
+  "/gestion/aide": ["admin", "carim", "aya"],
+  "/gestion/compte": ["admin", "carim", "aya"],
   "/gestion/equipe": ["admin"],
   [`/gestion/equipe/${people.admin}`]: ["admin"],
   "/gestion/messages": ["admin", "carim"],
@@ -69,7 +74,7 @@ const pages = {
 
 test("pages publiques ouvertes à tous, dans les quatre langues", async () => {
   for (const lang of ["", "/en", "/es", "/ar"]) {
-    await Promise.all(["", "/appartements", "/appartements/test-agdal", "/services", "/galerie", "/contact"].map(async (page) => assert.equal((await open(lang + page || "/")).status, 200, lang + page)));
+    await Promise.all(["", "/appartements", "/appartements/test-agdal", "/services", "/galerie", "/contact", "/devenir-affilie"].map(async (page) => assert.equal((await open(lang + page || "/")).status, 200, lang + page)));
   }
 });
 
@@ -84,6 +89,48 @@ for (const who of Object.keys(people)) {
     for (const [page, allowed] of Object.entries(pages)) assert.equal(!(await refused(await open(page, cookie))), allowed.includes(who), page);
   });
 }
+
+const setStatus = (status) => {
+  const db = new DatabaseSync(path.join(dir, "hellorabat.db"), { timeout: 5000 });
+  db.prepare("UPDATE affiliates SET status = ? WHERE user_id = ?").run(status, people.omar);
+  db.prepare("UPDATE users SET active = ? WHERE id = ?").run(status === "active" ? 1 : 0, people.omar);
+  db.close();
+};
+
+test("un affilié actif : son espace et son relevé, rien de la gestion", async () => {
+  const cookie = session(people.omar);
+  for (const lang of ["", "/en", "/es", "/ar"]) {
+    const mine = await open(`${lang}/affilie`, cookie);
+    assert.equal(mine.status, 200);
+    assert.match(await mine.text(), /OMAR333/);
+  }
+  const statement = await open("/affilie/releve", cookie);
+  assert.match(await statement.text(), /Omar Courtier/);
+  for (const page of ["/gestion/export/reservations", `/gestion/export/commissions/${people.omar}`, `/gestion/export/commissions/${people.carim}`]) assert.ok(await refused(await open(page, cookie)), page);
+  const upload = await fetch(`${base}/api/gestion/photos?appartement=${flats.agdal}`, { method: "POST", body: "x", headers: { cookie, origin: base } });
+  assert.equal(upload.status, 403);
+});
+
+test("en attente, refusé ou suspendu : un message, aucun tableau de bord", async () => {
+  const cookie = session(people.omar);
+  const messages = { pending: "en attente de validation", refused: "pas été acceptée", suspended: "est suspendu" };
+  for (const [status, message] of Object.entries(messages)) {
+    setStatus(status);
+    const html = await (await open("/affilie", cookie)).text();
+    assert.ok(html.includes(message), status);
+    for (const secret of ["OMAR333", "Vos informations", "Votre taux", "/r/"]) assert.ok(!html.includes(secret), `${status} : ${secret}`);
+    assert.equal((await open("/affilie/releve", cookie)).headers.get("location"), "/affilie", status);
+    assert.ok(await refused(await open("/gestion", cookie)), status);
+    assert.equal((await open("/r/omar333")).headers.get("set-cookie"), null, "son lien ne compte plus");
+  }
+  setStatus("active");
+});
+
+test("l’espace affilié est fermé aux autres", async () => {
+  for (const [who, cookie] of [["personne", ""], ["un client", guest()], ["le propriétaire", session(people.admin)], ["un commercial", session(people.carim)]]) {
+    for (const page of ["/affilie", "/ar/affilie", "/affilie/releve"]) assert.ok(await refused(await open(page, cookie)), `${who} ${page}`);
+  }
+});
 
 test("un client n’ouvre rien de la gestion, ni page ni export ni envoi de photo", async () => {
   const cookie = guest();
@@ -109,6 +156,9 @@ test("une seule page de connexion, chacun est renvoyé vers son espace", async (
   assert.equal(await to("/connexion", session(people.admin)), "/gestion");
   assert.equal(await to("/connexion", guest()), "/mon-compte");
   assert.equal(await to("/ar/connexion", guest()), "/ar/mon-compte");
+  assert.equal(await to("/connexion", session(people.omar)), "/affilie");
+  assert.equal(await to("/es/devenir-affilie", session(people.omar)), "/es/affilie");
+  assert.equal(await to(`/gestion/equipe/${people.omar}`, session(people.admin)), `/gestion/affilies/${people.omar}`);
   for (const lang of ["", "/en", "/es", "/ar"]) for (const page of ["/connexion", "/inscription", "/mot-de-passe", "/confirmer?jeton=faux", "/mot-de-passe?jeton=faux"]) assert.equal((await open(lang + page)).status, 200, lang + page);
 });
 

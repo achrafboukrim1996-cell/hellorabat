@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { resetPassword, savePerson } from "@/app/gestion/actions";
 import ActionForm from "@/components/gestion/ActionForm";
 import { Card, Field, Head, Save, Select } from "@/components/gestion/ui";
@@ -12,10 +12,11 @@ export default async function Page({ params }) {
   await requireUser("team");
   const p = await get("SELECT id, name, email, phone, role, active FROM users WHERE id = ?", Number((await params).id) || 0);
   if (!p) notFound();
+  if (p.role === "courtier") redirect(`/gestion/affilies/${p.id}`);
   return (
     <>
       <Head title={p.name} back={{ href: "/gestion/equipe", label: "Équipe" }}>
-        {(p.role === "commercial" || p.role === "courtier") && <Link className="g-link" href={`/gestion/commissions/${p.id}`}>Commissions et lien</Link>}
+        {p.role === "commercial" && <Link className="g-link" href={`/gestion/commissions/${p.id}`}>Commissions et lien</Link>}
       </Head>
       <Card>
         <ActionForm action={savePerson.bind(null, p.id)} className="g-form">

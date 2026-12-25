@@ -5,11 +5,13 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { href, langs } from "@/lib/routes";
 import { publicApartment } from "@/lib/server/apartments";
-import { choosePassword, clientByEmail, confirmEmail, emailOk, forgotPassword, MIN_PASSWORD, newLink, signUp } from "@/lib/server/accounts";
-import { clientIp, currentClient, logIn, logOut, openSession, tooMany } from "@/lib/server/auth";
+import { choosePassword, confirmEmail, emailOk, forgotPassword, MIN_PASSWORD, newLink, signUp } from "@/lib/server/accounts";
+import { joinAffiliates, readBank, saveOwnDetails } from "@/lib/server/affiliates";
+import { clientIp, currentClient, logIn, logOut, openSession, requireAffiliate, tooMany } from "@/lib/server/auth";
 import { createBooking } from "@/lib/server/bookings";
 import { get, nowIso, run } from "@/lib/server/db";
 import { mailAccount, mailBooking, mailContact, mailReady } from "@/lib/server/mail";
+import { checkPassword, hashPassword } from "@/lib/server/password";
 import { REFERRAL_COOKIE } from "@/lib/server/referral";
 
 const reader = (data) => (name, max) => String(data.get(name) ?? "").trim().slice(0, max);
@@ -78,7 +80,7 @@ const mayMail = (email) => mailReady() && !tooMany(`mail ${email}`, 3, 60);
 // The role decides where people land, nothing in the form does
 function enter({ who }, lang) {
   revalidatePath("/", "layout"); // the menu changes
-  redirect(who === "user" ? "/gestion" : href(lang, "/mon-compte"));
+  redirect(who === "user" ? "/gestion" : href(lang, who === "affiliate" ? "/affilie" : "/mon-compte"));
 }
 
 export async function login(_, data) {
@@ -86,9 +88,8 @@ export async function login(_, data) {
   const lang = langFrom(data.get("lang"));
   const account = await logIn(email, secretOf(data));
   if (account.error === "unverified" && mayMail(email)) {
-    const client = await clientByEmail(email);
-    const secret = await newLink("email", "client", client.id);
-    after(() => mailAccount("email", email, lang, `/confirmer?jeton=${secret}`));
+    const secret = await newLink("email", account.who, account.id);
+    after(() => mailAccount(account.who === "affiliate" ? "affiliate" : "email", email, lang, `/confirmer?jeton=${secret}`));
   }
   return account.error ?? enter(account, lang);
 }
@@ -141,4 +142,52 @@ export async function savePassword(_, data) {
   if (account.error) return account.error;
   await openSession(account);
   return enter(account, langFrom(data.get("lang")));
+}
+
+/* ---------- affiliates ---------- */
+
+// Phone, town and bank details are asked in two forms. Gives { error }, a key of the dictionary, or the values.
+function readDetails(data) {
+  const field = reader(data);
+  const [phone, city, bank] = [field("phone", 40), field("city", 60), readBank(field("bank", 60))];
+  if (phone.replace(/\D/g, "").length < 8) return { error: "phone" };
+  if (city.length < 2) return { error: "city" };
+  if (bank === null) return { error: "bank" };
+  return { phone, city, bank };
+}
+
+// Only ever makes a request: the owner accepts it, and no field can say otherwise
+export async function askAffiliation(_, data) {
+  const field = reader(data);
+  const [name, email, password, lang] = [field("name", 80), emailOf(data), secretOf(data), langFrom(field("lang", 5))];
+  if (!mailReady()) return "closed";
+  if (name.length < 2) return "name";
+  const details = readDetails(data);
+  if (details.error === "phone") return "phone";
+  if (!emailOk(email)) return "email";
+  if (details.error) return details.error;
+  if (password.length < MIN_PASSWORD) return "short";
+  if (field("website", 10) || tooMany(`account ${await clientIp()}`, 8, 30) || !mayMail(email)) return "busy";
+  const { secret } = await joinAffiliates({ name, email, password, lang, ...details });
+  after(() => (secret ? mailAccount("affiliate", email, lang, `/confirmer?jeton=${secret}`) : mailAccount("known", email, lang, "/connexion")));
+  return "sent";
+}
+
+export async function saveAffiliateDetails(_, data) {
+  const me = await requireAffiliate(langFrom(data.get("lang")));
+  const details = readDetails(data);
+  if (details.error) return details.error;
+  await saveOwnDetails(me, details);
+  revalidatePath("/", "layout");
+  return "saved";
+}
+
+export async function saveAffiliatePassword(_, data) {
+  const me = await requireAffiliate(langFrom(data.get("lang")));
+  if (tooMany(`password ${me.id}`, 10)) return "locked";
+  const { password } = await get("SELECT password FROM users WHERE id = ?", me.id);
+  if (!(await checkPassword(secretOf(data, "current"), password))) return "current";
+  if (secretOf(data).length < MIN_PASSWORD) return "short";
+  await run("UPDATE users SET password = ? WHERE id = ?", await hashPassword(secretOf(data)), me.id);
+  return "saved";
 }

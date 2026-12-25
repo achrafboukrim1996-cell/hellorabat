@@ -24,8 +24,8 @@ export default function ActionForm({ action, ask, reset, save, className = "", c
       {state.error ?? state.ok}
       {state.secret && (
         <p className="g-secret">
-          Mot de passe de {state.email} : <code>{state.secret}</code> <CopyButton label="Copier l’accès complet" text={`${window.location.origin}/gestion\nE-mail : ${state.email}\nMot de passe : ${state.secret}`} />
-          <small>Il ne sera plus affiché. Collez-le dans un message à la personne, elle pourra le changer dans « Mon compte ».</small>
+          Mot de passe de {state.email} : <code>{state.secret}</code> <CopyButton label="Copier l’accès complet" text={`${window.location.origin}/connexion\nE-mail : ${state.email}\nMot de passe : ${state.secret}`} />
+          <small>Il ne sera plus affiché. Collez-le dans un message à la personne, elle pourra le changer une fois connectée.</small>
         </p>
       )}
     </div>

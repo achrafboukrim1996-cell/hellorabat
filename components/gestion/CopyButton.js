@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 
-export default function CopyButton({ text, label = "Copier" }) {
+export default function CopyButton({ text, label = "Copier", copied = "Copié", className = "g-link" }) {
   const [done, setDone] = useState(false);
   async function copy() {
     try {
@@ -9,8 +9,8 @@ export default function CopyButton({ text, label = "Copier" }) {
       setDone(true);
       setTimeout(() => setDone(false), 2000);
     } catch {
-      window.prompt("Copiez ce texte :", text);
+      window.prompt(label, text);
     }
   }
-  return <button type="button" className="g-link" onClick={copy}>{done ? "Copié" : label}</button>;
+  return <button type="button" className={className} onClick={copy}>{done ? copied : label}</button>;
 }

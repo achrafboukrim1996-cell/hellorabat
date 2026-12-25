@@ -1,14 +1,16 @@
 "use client";
-import { startTransition, useActionState, useEffect, useRef } from "react";
+import { startTransition, useActionState, useEffect, useId, useRef } from "react";
 
 // The field to correct for each answer of the server
-const fieldOf = { name: "name", email: "email", short: "password", wrong: "password", wrongPassword: "password" };
+const fieldOf = { name: "name", phone: "phone", email: "email", city: "city", bank: "bank", current: "current", short: "password", wrong: "password", wrongPassword: "password" };
 
-// Login, sign-up and password forms. The action answers "sent", or a key of t.errors.
-export default function AccountForm({ action, fields, hidden = {}, trap, button, sending, errors, sent, children }) {
+// Login, sign-up, password and details forms. The action answers "sent" (the form gives way to a message),
+// "saved" (the form stays), or a key of t.errors.
+export default function AccountForm({ action, fields, hidden = {}, trap, button, sending, errors, sent, saved, children }) {
   const [state, run, pending] = useActionState(action, null);
   const form = useRef(null);
   const message = useRef(null);
+  const status = useId();
   const wrong = fieldOf[state];
 
   useEffect(() => {
@@ -31,12 +33,12 @@ export default function AccountForm({ action, fields, hidden = {}, trap, button,
       {fields.map(({ label, ...field }) => (
         <label key={field.name} className="is-full">
           <span>{label}</span>
-          <input {...field} aria-invalid={wrong === field.name || undefined} aria-describedby={wrong === field.name ? "account-status" : undefined} />
+          <input {...field} aria-invalid={wrong === field.name || undefined} aria-describedby={wrong === field.name ? status : undefined} />
         </label>
       ))}
       <div className="is-full">
         <button className="btn" aria-disabled={pending}>{pending ? sending : button}</button>
-        <p className="contact-status is-error" id="account-status" role="alert">{!pending && errors[state]}</p>
+        <p className={state === "saved" ? "contact-status" : "contact-status is-error"} id={status} role="alert">{!pending && (state === "saved" ? saved : errors[state])}</p>
         {children}
       </div>
     </form>

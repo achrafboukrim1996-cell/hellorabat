@@ -4,6 +4,7 @@ import TaskList from "@/components/gestion/TaskList";
 import { Card, Head, Tag, monthName, shortDay } from "@/components/gestion/ui";
 import { addDays, addMonths, today } from "@/lib/dates";
 import { money } from "@/lib/pricing";
+import { waitingAffiliates } from "@/lib/server/affiliates";
 import { listApartments } from "@/lib/server/apartments";
 import { requireUser } from "@/lib/server/auth";
 import { all, get } from "@/lib/server/db";
@@ -14,10 +15,11 @@ import { listTasks, taskStaff } from "@/lib/server/tasks";
 export const metadata = { title: "Accueil" };
 
 async function reminders() {
-  const [settings, apartments] = await Promise.all([getSettings(), listApartments()]);
+  const [settings, apartments, waiting] = await Promise.all([getSettings(), listApartments(), waitingAffiliates()]);
   const online = apartments.filter((a) => a.status === "online");
   const about = (a, tab) => `/gestion/appartements/${a.id}?onglet=${tab}`;
   return [
+    waiting > 0 && [waiting === 1 ? "Une personne demande à devenir affiliée." : `${waiting} personnes demandent à devenir affiliées.`, "/gestion/affilies"],
     !mailReady() && ["Les e-mails automatiques ne partent pas encore. En attendant, regardez les nouvelles réservations ici et envoyez la confirmation par WhatsApp.", "/gestion/reglages"],
     !settings.whatsapp && ["Ajoutez le numéro WhatsApp de l’agence pour afficher le bouton sur le site.", "/gestion/reglages"],
     !settings.email && ["Ajoutez l’e-mail de l’agence pour recevoir les réservations et les messages.", "/gestion/reglages"],
@@ -106,7 +108,7 @@ export default async function Page() {
   }
   return (
     <>
-      <Head title={`Bonjour ${user.name.split(" ")[0]}`}>{user.role === "commercial" && <Link className="btn g-btn" href="/gestion/reservations/nouvelle">Nouvelle réservation</Link>}</Head>
+      <Head title={`Bonjour ${user.name.split(" ")[0]}`}><Link className="btn g-btn" href="/gestion/reservations/nouvelle">Nouvelle réservation</Link></Head>
       <CommissionSheet personId={user.id} admin={false} />
     </>
   );

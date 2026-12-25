@@ -6,7 +6,7 @@ import { cookieJar, flats, nextWeekday, PASSWORD, people, useTestDatabase } from
 await useTestDatabase();
 const { addDays } = await import("../lib/dates.js");
 const { choosePassword, confirmEmail, forgotPassword, newLink, readLink, signUp } = await import("../lib/server/accounts.js");
-const { currentClient, currentUser, logIn, logOut, requireUser } = await import("../lib/server/auth.js");
+const { currentAffiliate, currentClient, currentUser, logIn, logOut, requireUser } = await import("../lib/server/auth.js");
 const { clientBookings, createBooking } = await import("../lib/server/bookings.js");
 const { all, get, run } = await import("../lib/server/db.js");
 
@@ -15,8 +15,9 @@ const forget = () => globalThis.hellorabatTries.clear();
 
 test("les comptes d’avant se connectent avec le même mot de passe et le même rôle", async () => {
   for (const who of Object.keys(people)) {
-    assert.deepEqual(await logIn(`  ${who.toUpperCase()}@test.local `, PASSWORD), { who: "user", id: people[who] });
-    assert.equal((await currentUser()).id, people[who]);
+    const affiliate = who === "omar";
+    assert.deepEqual(await logIn(`  ${who.toUpperCase()}@test.local `, PASSWORD), { who: affiliate ? "affiliate" : "user", id: people[who] });
+    assert.equal((await (affiliate ? currentAffiliate() : currentUser())).id, people[who]);
     assert.equal(await currentClient(), null);
   }
   await logOut();
@@ -26,7 +27,7 @@ test("les comptes d’avant se connectent avec le même mot de passe et le même
 test("inscription : pas d’accès avant d’avoir confirmé l’e-mail", async () => {
   const { secret } = await signUp(sara);
   assert.ok(secret);
-  assert.deepEqual(await logIn(sara.email, sara.password), { error: "unverified" });
+  assert.equal((await logIn(sara.email, sara.password)).error, "unverified");
   assert.deepEqual(await confirmEmail(secret, "un autre mot de passe"), { error: "password" });
   const account = await confirmEmail(secret, sara.password);
   assert.equal(account.who, "client");

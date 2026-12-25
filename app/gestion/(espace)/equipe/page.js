@@ -7,7 +7,7 @@ export const metadata = { title: "Équipe" };
 
 export default async function Page() {
   await requireUser("team");
-  const people = await all("SELECT id, name, email, phone, role, active FROM users ORDER BY active DESC, name");
+  const people = await all("SELECT id, name, email, phone, role, active FROM users WHERE role <> 'courtier' ORDER BY active DESC, name");
   return (
     <>
       <Head title="Équipe"><Link className="btn g-btn" href="/gestion/equipe/nouveau">Ajouter une personne</Link></Head>
@@ -30,7 +30,7 @@ export default async function Page() {
         <div><dt>Administrateur</dt><dd>Tout : appartements, prix, réservations, commissions, équipe, réglages.</dd></div>
         <div><dt>Commercial</dt><dd>Ses réservations et ses commissions, le planning sans les noms des autres clients, les messages.</dd></div>
         <div><dt>Accueil / ménage</dt><dd>Les tâches du jour, les arrivées et départs, le planning.</dd></div>
-        <div><dt>Courtier</dt><dd>Son lien, ses réservations et ses commissions. Sans e-mail, il est suivi mais ne peut pas se connecter.</dd></div>
+        <div><dt>Affilié</dt><dd>N’entre pas dans la gestion : il a son propre espace. Tout est dans <Link className="g-link" href="/gestion/affilies">Affiliés</Link>.</dd></div>
       </dl>
     </>
   );

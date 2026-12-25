@@ -9,12 +9,12 @@ export const metadata = { title: "Relevé de commissions" };
 
 export default async function Page({ params }) {
   await requireUser("payouts");
-  const person = await get("SELECT id, name FROM users WHERE id = ? AND role IN ('commercial', 'courtier')", Number((await params).id) || 0);
+  const person = await get("SELECT id, name, role FROM users WHERE id = ? AND role IN ('commercial', 'courtier')", Number((await params).id) || 0);
   if (!person) notFound();
   return (
     <>
       <Head title={person.name} back={{ href: "/gestion/commissions", label: "Commissions" }}>
-        <Link className="g-link" href={`/gestion/equipe/${person.id}`}>Sa fiche</Link>
+        <Link className="g-link" href={`/gestion/${person.role === "courtier" ? "affilies" : "equipe"}/${person.id}`}>Sa fiche</Link>
         <a className="g-link" href={`/gestion/export/commissions/${person.id}`}>Exporter pour Excel</a>
       </Head>
       <CommissionSheet personId={person.id} admin />
