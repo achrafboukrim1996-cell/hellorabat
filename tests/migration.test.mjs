@@ -1,0 +1,143 @@
+// The database of the existing site gains the new tables without losing or changing a single value.
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { test } from "node:test";
+import { flats, oldDatabase, people, root, tempDir } from "./setup.mjs";
+
+const { migrate, migrations } = await import("../lib/server/migrations.js");
+const { schema } = await import("../lib/server/schema.js");
+
+const tables = (db) => db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all().map((t) => t.name);
+const version = (db) => db.prepare("PRAGMA user_version").get().user_version;
+const content = (db, names, columns) => Object.fromEntries(names.map((t) => [t, db.prepare(`SELECT ${columns?.[t] ?? "*"} FROM ${t} ORDER BY 1, 2`).all().map((r) => ({ ...r }))]));
+
+// Every table of the site, with at least one row
+async function filled() {
+  const dir = tempDir();
+  const db = await oldDatabase(dir);
+  db.exec(`
+    INSERT INTO sessions VALUES ('t', ${people.admin}, '2999-01-01');
+    INSERT INTO seasons (apartment_id, name, first_day, last_day, price) VALUES (${flats.agdal}, 'Été', '2027-07-01', '2027-08-31', 900);
+    INSERT INTO bookings (id, ref, access_key, apartment_id, source, check_in, check_out, nights, guests, guest_name, stay_amount, cleaning, total, payment, referrer_id, rate_type, rate_value, commission, commission_paid_at, created_at)
+      VALUES (1, 'HR-UN', 'k', ${flats.agdal}, 'site', '2026-05-01', '2026-05-03', 2, 2, 'Client É', 1200, 150, 1350, 'cash', ${people.carim}, 'percent', 12.5, 150, '2026-06-01T10:00:00.000Z', '2026-04-01'),
+             (2, 'HR-DEUX', 'k', ${flats.ocean}, 'site', '2027-05-01', '2027-05-03', 2, 2, 'Sans affilié', 1800, 200, 2000, 'transfer', NULL, NULL, NULL, 0, NULL, '2026-04-02');
+    INSERT INTO blocks (id, apartment_id, first_night, free_day) VALUES (1, ${flats.agdal}, '2027-01-01', '2027-01-02');
+    INSERT INTO nights VALUES (${flats.agdal}, '2026-05-01', 1, NULL), (${flats.agdal}, '2027-01-01', NULL, 1);
+    INSERT INTO ical_nights VALUES (${flats.agdal}, '2027-02-01');
+    INSERT INTO apartment_rates VALUES (${people.carim}, ${flats.agdal}, 'percent', 7.5);
+    INSERT INTO tasks (kind, day, booking_id) VALUES ('arrival', '2026-05-01', 1);
+    INSERT INTO messages (name, contact, body, lang, created_at) VALUES ('A', 'a@test.local', 'Bonjour', 'fr', '2026-01-01');
+    INSERT INTO history (at, user_name, action) VALUES ('2026-01-01', 'Admin Test', 'Essai');
+  `);
+  return { dir, db };
+}
+
+test("aucune donnée existante perdue ni modifiée", async () => {
+  const { dir, db } = await filled();
+  const names = tables(db);
+  const columns = Object.fromEntries(names.map((t) => [t, db.prepare(`SELECT name FROM pragma_table_info('${t}')`).all().map((c) => c.name).join(", ")]));
+  const before = content(db, names);
+  for (const t of names) assert.ok(before[t].length, `${t} doit avoir des lignes pour que le test soit utile`);
+  migrate(db, dir);
+  assert.deepEqual(content(db, names, columns), before);
+  assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+  assert.equal(db.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
+  assert.equal(version(db), migrations.length);
+  db.close();
+});
+
+test("la sauvegarde faite avant contient l’ancienne base complète", async () => {
+  const { dir, db } = await filled();
+  const names = tables(db);
+  const before = content(db, names);
+  migrate(db, dir);
+  db.close();
+  const files = fs.readdirSync(path.join(dir, "sauvegardes"));
+  assert.equal(files.length, 1);
+  const copy = new DatabaseSync(path.join(dir, "sauvegardes", files[0]));
+  assert.deepEqual(tables(copy), names);
+  assert.deepEqual(content(copy, names), before);
+  copy.close();
+});
+
+test("relancer ne refait rien", async () => {
+  const { dir, db } = await filled();
+  migrate(db, dir);
+  const names = tables(db);
+  migrate(db, dir);
+  assert.deepEqual(tables(db), names);
+  assert.equal(fs.readdirSync(path.join(dir, "sauvegardes")).length, 1);
+  db.close();
+});
+
+test("une migration qui échoue ne laisse aucune trace", async () => {
+  const { dir, db } = await filled();
+  const names = tables(db);
+  const before = content(db, names);
+  assert.throws(() => migrate(db, dir, ["CREATE TABLE essai (id INTEGER); DELETE FROM users WHERE id = 4; CREATE TABLE users (id INTEGER);"]));
+  assert.deepEqual(tables(db), names);
+  assert.deepEqual(content(db, names), before);
+  assert.equal(version(db), 0);
+  db.close();
+});
+
+test("trois démarrages en même temps : une seule migration", async () => {
+  const { dir, db } = await filled();
+  db.close();
+  const code = `import("./lib/server/db.js").then(async (d) => { const r = await d.get("SELECT COUNT(*) AS n FROM bookings"); if (r.n !== 2) process.exit(3); }).catch((e) => { console.error(e.message); process.exit(2); });`;
+  const { spawn } = await import("node:child_process");
+  const exits = await Promise.all([1, 2, 3].map(() => new Promise((resolve) => {
+    const p = spawn(process.execPath, ["--no-warnings", "-e", code], { cwd: root, env: { ...process.env, DATA_DIR: dir } });
+    let said = "";
+    p.stderr.on("data", (d) => (said += d));
+    p.on("exit", (exit) => resolve(`${exit}${said}`));
+  })));
+  assert.deepEqual(exits, ["0", "0", "0"]);
+  const after = new DatabaseSync(path.join(dir, "hellorabat.db"));
+  assert.equal(version(after), migrations.length);
+  after.close();
+});
+
+test("l’ancien code du site marche encore sur la base migrée", async () => {
+  const { dir, db } = await filled();
+  migrate(db, dir);
+  db.exec(schema);
+  db.prepare(`INSERT INTO bookings (ref, access_key, apartment_id, source, check_in, check_out, nights, guests, guest_name, stay_amount, cleaning, total, payment, created_at)
+    VALUES ('HR-TROIS', 'k', ?, 'site', '2027-06-01', '2027-06-03', 2, 2, 'Après', 1200, 150, 1350, 'cash', '2026-12-25')`).run(flats.agdal);
+  assert.equal(db.prepare("SELECT client_id FROM bookings WHERE ref = 'HR-TROIS'").get().client_id, null);
+  db.close();
+});
+
+test("les règles des nouvelles tables tiennent", async () => {
+  const { dir, db } = await filled();
+  migrate(db, dir);
+  db.exec("PRAGMA foreign_keys = ON");
+  const now = "2026-12-25";
+  const rate = db.prepare("INSERT INTO commission_rates (user_id, apartment_id, rate_type, rate_value, updated_at) VALUES (?, ?, ?, ?, ?)");
+  rate.run(null, null, "percent", 1000, now);
+  assert.throws(() => rate.run(null, null, "percent", 500, now), /UNIQUE/, "un seul taux par défaut");
+  rate.run(null, flats.agdal, "fixed", 20000, now);
+  rate.run(people.carim, null, "percent", 1250, now);
+  assert.throws(() => rate.run(people.omar, null, "percent", 10001, now), /CHECK/, "pas plus de 100 %");
+  assert.throws(() => rate.run(people.omar, null, "fixed", -1, now), /CHECK/);
+  const line = db.prepare("INSERT INTO commissions (booking_id, user_id, kind, rate_type, rate_value, base, amount, closed_at, created_at) VALUES (1, ?, ?, 'percent', 1000, 120000, ?, ?, ?)");
+  line.run(people.carim, "booking", 12000, null, now);
+  assert.throws(() => line.run(people.omar, "booking", 12000, null, now), /UNIQUE/, "un seul affilié par réservation");
+  line.run(people.carim, "adjustment", -12000, null, now);
+  line.run(people.omar, "booking", 12000, now, now);
+  assert.throws(() => db.prepare("INSERT INTO affiliates (user_id, status, created_at) VALUES (?, 'admin', ?)").run(people.omar, now), /CHECK/);
+  assert.throws(() => db.prepare("INSERT INTO account_tokens (token, kind, expires_at) VALUES ('x', 'email', ?)").run(now), /CHECK/, "un lien appartient à un compte");
+  db.close();
+});
+
+test("npm run demo:retirer marche toujours", async () => {
+  const { dir, db } = await filled();
+  db.exec("UPDATE apartments SET slug = 'demo-atlas', name = 'L’Atlas' WHERE id = 1");
+  db.close();
+  const run = spawnSync(process.execPath, ["--no-warnings", "scripts/demo.mjs", "retirer"], { cwd: root, env: { ...process.env, DATA_DIR: dir }, encoding: "utf8" });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /Retiré : L’Atlas, avec 1 réservation/);
+});

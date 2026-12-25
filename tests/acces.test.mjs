@@ -6,8 +6,8 @@ import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { after, before, test } from "node:test";
-import { flats, people, root, useTestDatabase } from "./setup.mjs";
+import { before, test } from "node:test";
+import { beforeCleanup, flats, people, root, useTestDatabase } from "./setup.mjs";
 
 if (!fs.existsSync(path.join(root, ".next", "BUILD_ID"))) throw new Error("Lancez d’abord : npm run build");
 
@@ -29,7 +29,7 @@ before(async () => {
   }
   throw new Error("Le site ne démarre pas");
 });
-after(async () => {
+beforeCleanup(async () => {
   server.kill();
   await new Promise((resolve) => (server.exitCode === null ? server.once("exit", resolve) : resolve()));
 });
@@ -67,7 +67,7 @@ const pages = {
 
 test("pages publiques ouvertes à tous, dans les quatre langues", async () => {
   for (const lang of ["", "/en", "/es", "/ar"]) {
-    for (const page of ["", "/appartements", "/appartements/test-agdal", "/services", "/galerie", "/contact"]) assert.equal((await open(lang + page || "/")).status, 200, lang + page);
+    await Promise.all(["", "/appartements", "/appartements/test-agdal", "/services", "/galerie", "/contact"].map(async (page) => assert.equal((await open(lang + page || "/")).status, 200, lang + page)));
   }
 });
 

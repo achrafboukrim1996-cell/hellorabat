@@ -56,9 +56,14 @@ export async function oldDatabase(dir) {
   return db;
 }
 
+// What still holds the database must stop before its folder can be deleted
+const stops = [];
+export const beforeCleanup = (stop) => stops.push(stop);
+
 export const tempDir = () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hellorabat-test-"));
   after(async () => {
+    for (const stop of stops.splice(0)) await stop();
     await globalThis.hellorabatDb?.then((db) => db.close(), () => {});
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
