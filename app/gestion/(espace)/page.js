@@ -1,0 +1,113 @@
+import Link from "next/link";
+import CommissionSheet from "@/components/gestion/CommissionSheet";
+import TaskList from "@/components/gestion/TaskList";
+import { Card, Head, Tag, monthName, shortDay } from "@/components/gestion/ui";
+import { addDays, addMonths, today } from "@/lib/dates";
+import { money } from "@/lib/pricing";
+import { listApartments } from "@/lib/server/apartments";
+import { requireUser } from "@/lib/server/auth";
+import { all, get } from "@/lib/server/db";
+import { mailReady } from "@/lib/server/mail";
+import { getSettings } from "@/lib/server/settings";
+import { listTasks, taskStaff } from "@/lib/server/tasks";
+
+export const metadata = { title: "Accueil" };
+
+async function reminders() {
+  const [settings, apartments] = await Promise.all([getSettings(), listApartments()]);
+  const online = apartments.filter((a) => a.status === "online");
+  const about = (a, tab) => `/gestion/appartements/${a.id}?onglet=${tab}`;
+  return [
+    !mailReady() && ["Les e-mails automatiques ne partent pas encore. En attendant, regardez les nouvelles réservations ici et envoyez la confirmation par WhatsApp.", "/gestion/reglages"],
+    !settings.whatsapp && ["Ajoutez le numéro WhatsApp de l’agence pour afficher le bouton sur le site.", "/gestion/reglages"],
+    !settings.email && ["Ajoutez l’e-mail de l’agence pour recevoir les réservations et les messages.", "/gestion/reglages"],
+    ...online.map((a) => !a.photos.length && [`${a.name} n’apparaît pas sur le site : il n’a pas de photo.`, about(a, "photos")]),
+    ...online.map((a) => !a.price && [`${a.name} n’a pas de prix : il ne peut pas être réservé en ligne.`, about(a, "prix")]),
+    ...online.map((a) => a.ical_error && [`${a.name} : le calendrier Airbnb ne répond pas.`, about(a, "dates")]),
+  ].filter(Boolean);
+}
+
+async function Admin({ user }) {
+  const now = today();
+  const month = now.slice(0, 7);
+  const first = addMonths(`${month}-01`, -5);
+  const [warnings, tasks, staff, months, unpaid, due, latest] = await Promise.all([
+    reminders(),
+    listTasks(user, now, now),
+    taskStaff(),
+    all(
+      `SELECT substr(check_in, 1, 7) AS month, COUNT(*) AS bookings, SUM(nights) AS nights, SUM(total) AS total, SUM(CASE WHEN paid = 1 THEN total ELSE 0 END) AS paid, SUM(commission) AS commission
+       FROM bookings WHERE status = 'confirmed' AND check_in >= ? GROUP BY substr(check_in, 1, 7) ORDER BY month`, first),
+    get("SELECT COUNT(*) AS n, COALESCE(SUM(total), 0) AS total FROM bookings WHERE status = 'confirmed' AND paid = 0"),
+    get("SELECT COALESCE(SUM(commission), 0) AS total FROM bookings WHERE status = 'confirmed' AND referrer_id IS NOT NULL AND commission_paid_at IS NULL"),
+    all("SELECT b.id, b.guest_name, b.check_in, b.check_out, b.total, b.status, b.source, a.name AS apartment FROM bookings b JOIN apartments a ON a.id = b.apartment_id ORDER BY b.id DESC LIMIT 5"),
+  ]);
+  const current = months.find((m) => m.month === month) ?? { bookings: 0, nights: 0, total: 0 };
+
+  return (
+    <>
+      <Head title={`Bonjour ${user.name.split(" ")[0]}`}>
+        <Link className="g-link" href="/gestion/appartements">Changer un prix</Link>
+        <Link className="btn g-btn" href="/gestion/reservations/nouvelle">Nouvelle réservation</Link>
+      </Head>
+      {warnings.length > 0 && <ul className="g-warnings">{warnings.map(([text, link]) => <li key={text}><Link href={link}>{text}</Link></li>)}</ul>}
+      <dl className="g-figures">
+        <div><dt>Arrivées ce mois</dt><dd>{current.bookings}</dd></div>
+        <div><dt>Revenus ce mois</dt><dd>{money(current.total)}</dd></div>
+        <div><dt>Reste à encaisser</dt><dd>{money(unpaid.total)}</dd></div>
+        <div><dt>Commissions à payer</dt><dd>{money(due.total)}</dd></div>
+      </dl>
+      {latest.length > 0 && (
+        <Card title="Dernières réservations">
+          <ul className="g-latest">
+            {latest.map((b) => (
+              <li key={b.id}><Link href={`/gestion/reservations/${b.id}`}>
+                <span><strong>{b.guest_name}</strong>{b.status === "cancelled" ? <Tag tone="off">Annulée</Tag> : b.source === "site" && <Tag tone="good">Site</Tag>}</span>
+                <span>{b.apartment}, du {shortDay(b.check_in)} au {shortDay(b.check_out)}</span>
+                <strong>{money(b.total)}</strong>
+              </Link></li>
+            ))}
+          </ul>
+        </Card>
+      )}
+      <Card title="À faire"><TaskList tasks={tasks} user={user} staff={staff} empty="Rien à faire aujourd’hui." /></Card>
+      <Card title="Revenus" note="Par mois d’arrivée, réservations annulées non comprises.">
+        {months.length ? (
+          <div className="g-table">
+            <table>
+              <thead><tr><th>Mois</th><th className="is-num">Réservations</th><th className="is-num">Nuits</th><th className="is-num">Total</th><th className="is-num">Encaissé</th><th className="is-num">Commissions</th></tr></thead>
+              <tbody>
+                {months.map((m) => (
+                  <tr key={m.month}>
+                    <td><Link href={`/gestion/reservations?mois=${m.month}`}>{monthName(m.month)}</Link></td><td className="is-num">{m.bookings}</td><td className="is-num">{m.nights}</td>
+                    <td className="is-num"><strong>{money(m.total)}</strong></td><td className="is-num">{money(m.paid)}</td><td className="is-num">{money(m.commission)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : <p className="g-empty">Aucune réservation pour l’instant.</p>}
+      </Card>
+    </>
+  );
+}
+
+export default async function Page() {
+  const user = await requireUser();
+  if (user.role === "admin") return <Admin user={user} />;
+  if (user.role === "accueil") {
+    const now = today();
+    return (
+      <>
+        <Head title={`Bonjour ${user.name.split(" ")[0]}`} />
+        <Card title="Aujourd’hui et demain"><TaskList tasks={await listTasks(user, now, addDays(now, 1))} user={user} /></Card>
+      </>
+    );
+  }
+  return (
+    <>
+      <Head title={`Bonjour ${user.name.split(" ")[0]}`}>{user.role === "commercial" && <Link className="btn g-btn" href="/gestion/reservations/nouvelle">Nouvelle réservation</Link>}</Head>
+      <CommissionSheet personId={user.id} admin={false} />
+    </>
+  );
+}

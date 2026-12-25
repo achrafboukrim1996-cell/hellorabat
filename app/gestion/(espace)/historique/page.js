@@ -1,0 +1,31 @@
+import Link from "next/link";
+import { Empty, Head, moment } from "@/components/gestion/ui";
+import { requireUser } from "@/lib/server/auth";
+import { all } from "@/lib/server/db";
+
+export const metadata = { title: "Historique" };
+
+const SIZE = 100;
+
+export default async function Page({ searchParams }) {
+  await requireUser("history");
+  const page = Math.min(10000, Math.max(1, Math.trunc(Number((await searchParams).page)) || 1));
+  const rows = await all("SELECT * FROM history ORDER BY id DESC LIMIT ? OFFSET ?", SIZE + 1, (page - 1) * SIZE);
+  return (
+    <>
+      <Head title="Historique" />
+      {rows.length === 0 ? <Empty>Rien pour l’instant.</Empty> : (
+        <div className="g-table">
+          <table>
+            <thead><tr><th>Date</th><th>Qui</th><th>Action</th></tr></thead>
+            <tbody>{rows.slice(0, SIZE).map((h) => <tr key={h.id}><td>{moment(h.at)}</td><td>{h.user_name}</td><td className="is-text">{h.action}</td></tr>)}</tbody>
+          </table>
+        </div>
+      )}
+      <p className="g-row">
+        {page > 1 && <Link className="g-link" href={`?page=${page - 1}`}>← Plus récent</Link>}
+        {rows.length > SIZE && <Link className="g-link" href={`?page=${page + 1}`}>Plus ancien →</Link>}
+      </p>
+    </>
+  );
+}

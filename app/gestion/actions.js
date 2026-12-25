@@ -1,0 +1,563 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { isDate } from "@/lib/dates";
+import { getDict } from "@/lib/i18n";
+import { blockNights, freeSlug, getApartment, syncIcal, unblock } from "@/lib/server/apartments";
+import { can, log, logIn, logOut, requireUser, roles } from "@/lib/server/auth";
+import { cancelBooking, createBooking, payCommissions, setPaid, setReferrer } from "@/lib/server/bookings";
+import { all, dataDir, get, isDuplicate, nowIso, run, tx } from "@/lib/server/db";
+import { removePhoto } from "@/lib/server/files";
+import { mailBooking } from "@/lib/server/mail";
+import { checkPassword, hashPassword, randomCode } from "@/lib/server/password";
+import { fullNumber, saveSettings } from "@/lib/server/settings";
+import { money } from "@/lib/pricing";
+
+// Every action here can be called from outside the forms, so each one checks who is asking and what it is given.
+// They answer { ok } or { error } with a sentence to show.
+const ok = (text) => ({ ok: text });
+const fail = (text) => ({ error: text });
+const answer = (error, text) => (error ? fail(error) : ok(text));
+const refresh = () => revalidatePath("/", "layout");
+const reader = (data) => (name, max = 200) => String(data.get(name) ?? "").trim().slice(0, max);
+
+// "" gives null, anything that is not a whole number in range gives undefined
+function whole(text, min = 0, max = 1_000_000) {
+  if (text === "") return null;
+  const n = Number(text.replace(/\s|dhs?|mad/gi, "") || NaN); // "1 200 DH" is fine too
+  return Number.isInteger(n) && n >= min && n <= max ? n : undefined;
+}
+
+/* ---------- session ---------- */
+
+export async function login(_, data) {
+  const error = await logIn(String(data.get("email") ?? "").slice(0, 160), String(data.get("password") ?? "").slice(0, 200));
+  if (error) return fail(error);
+  redirect("/gestion");
+}
+
+export async function logout() {
+  await logOut();
+  redirect("/gestion/connexion");
+}
+
+export async function changePassword(_, data) {
+  const user = await requireUser();
+  const [current, next] = [String(data.get("current") ?? "").slice(0, 200), String(data.get("next") ?? "").slice(0, 200)];
+  if (next.length < 10) return fail("Choisissez au moins 10 caractères.");
+  const { password } = await get("SELECT password FROM users WHERE id = ?", user.id);
+  if (!(await checkPassword(current, password))) return fail("Le mot de passe actuel n’est pas le bon.");
+  await run("UPDATE users SET password = ? WHERE id = ?", await hashPassword(next), user.id);
+  return ok("Mot de passe changé.");
+}
+
+/* ---------- apartments ---------- */
+
+export async function createApartment(_, data) {
+  const user = await requireUser("apartments");
+  const field = reader(data);
+  const [name, city] = [field("name", 80), field("city", 60)];
+  const capacity = whole(field("capacity"), 1, 30);
+  if (!name || !city) return fail("Le nom et la ville sont obligatoires.");
+  if (!capacity) return fail("Indiquez le nombre de voyageurs, entre 1 et 30.");
+  const slug = await freeSlug(name);
+  const { last } = await get("SELECT MAX(position) AS last FROM apartments");
+  const { lastInsertRowid } = await run(
+    "INSERT INTO apartments (slug, name, city, district, capacity, ical_token, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    slug, name, city, field("district", 60), capacity, randomCode(32), (last ?? 0) + 1, nowIso(),
+  );
+  await log(user, `Appartement ${name} ajouté`);
+  refresh();
+  redirect(`/gestion/appartements/${lastInsertRowid}?onglet=photos`);
+}
+
+// Phones share short links: follow them, on Google addresses only, to the one that holds the position
+async function readPlace(text) {
+  let url = text;
+  for (let i = 0; i < 4 && /^https:\/\/(maps\.app\.goo\.gl|goo\.gl|(www\.|maps\.)?google\.(com|[a-z]{2}|com?\.[a-z]{2}))\//.test(url); i++) {
+    const found = findPoint(url);
+    if (found) return found;
+    try {
+      const res = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(6000) });
+      url = new URL(res.headers.get("location") ?? "", url).href === url ? "" : new URL(res.headers.get("location"), url).href;
+    } catch {
+      return null;
+    }
+  }
+  return findPoint(url);
+}
+
+function findPoint(text) {
+  let address = text;
+  try {
+    address = decodeURIComponent(text);
+  } catch {
+    // a stray % sign: read it as it is
+  }
+  // The pin of the place comes before the centre of the map
+  const point = /!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/.exec(address) ?? /^(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)$/.exec(address) ?? /(-?\d{1,2}\.\d+)\s*,[\s+]*(-?\d{1,3}\.\d+)/.exec(address);
+  return point && Math.abs(point[1]) <= 90 && Math.abs(point[2]) <= 180 ? [Number(point[1]), Number(point[2])] : null;
+}
+
+// Putting an apartment on the site, or taking it off
+export async function setStatus(id, status) {
+  const user = await requireUser("apartments");
+  const apartment = await getApartment(id);
+  if (!apartment || !["draft", "online"].includes(status)) return fail("Appartement introuvable.");
+  if (status === "online" && !apartment.photos.length) return fail("Ajoutez d’abord au moins une photo.");
+  await run("UPDATE apartments SET status = ? WHERE id = ?", status, apartment.id);
+  await log(user, `${apartment.name} ${status === "online" ? "mis en ligne" : "retiré du site"}`);
+  refresh();
+  return null;
+}
+
+export async function saveInfo(id, _, data) {
+  const user = await requireUser("apartments");
+  const apartment = await getApartment(id);
+  if (!apartment) return fail("Appartement introuvable.");
+  const field = reader(data);
+  const t = getDict("fr");
+  const [name, city] = [field("name", 80), field("city", 60)];
+  if (!name || !city) return fail("Le nom et la ville sont obligatoires.");
+
+  const numbers = { capacity: [1, 30], bedrooms: [0, 20], beds_double: [0, 20], beds_single: [0, 20], beds_sofa: [0, 20], bathrooms: [0, 20] };
+  const values = {};
+  for (const [key, [min, max]] of Object.entries(numbers)) {
+    values[key] = whole(field(key), min, max);
+    if (typeof values[key] !== "number") return fail("Vérifiez les nombres de voyageurs, chambres, lits et salles de bain.");
+  }
+  const floor = whole(field("floor"), 0, 60);
+  if (floor === undefined) return fail("L’étage doit être un nombre, 0 pour le rez-de-chaussée.");
+
+  // Accepts "34.021, -6.836" as well as a Google Maps link
+  const place = field("place", 1000);
+  const point = place ? await readPlace(place) : null;
+  if (place && !point) return fail("Position introuvable dans ce lien. Dans Google Maps sur ordinateur, faites un clic droit sur l’immeuble et copiez les deux nombres.");
+  const airbnb = field("airbnb", 500);
+  const airbnbId = /^\d{5,}$/.exec(airbnb)?.[0] ?? /rooms\/(\d{5,})/.exec(airbnb)?.[1] ?? "";
+  if (airbnb && !airbnbId) return fail("Lien Airbnb non reconnu. Il ressemble à airbnb.com/rooms/123456789.");
+
+  const description = Object.fromEntries(["fr", "en", "es", "ar"].map((l) => [l, field(`description_${l}`, 4000)]));
+  const picked = (key) => JSON.stringify(Object.keys(t[key]).filter((k) => data.getAll(key).includes(k)));
+  await run(
+    `UPDATE apartments SET name = ?, city = ?, district = ?, address = ?, lat = ?, lng = ?, capacity = ?, bedrooms = ?, beds_double = ?, beds_single = ?, beds_sofa = ?, bathrooms = ?, floor = ?,
+      check_in = ?, check_out = ?, description = ?, amenities = ?, rules = ?, airbnb_id = ? WHERE id = ?`,
+    name, city, field("district", 60), field("address", 160), point?.[0] ?? null, point?.[1] ?? null,
+    ...Object.keys(numbers).map((k) => values[k]), floor, field("check_in", 20), field("check_out", 20), JSON.stringify(description), picked("amenities"), picked("rules"), airbnbId, apartment.id,
+  );
+  await log(user, `Fiche de ${name} modifiée`);
+  refresh();
+  return ok("Enregistré.");
+}
+
+// The usual price, straight from the list of apartments
+export async function savePrice(id, _, data) {
+  const user = await requireUser("apartments");
+  const price = whole(reader(data)("price"), 1);
+  if (!price) return fail("Écrivez le prix en chiffres, sans centimes.");
+  const row = await get("UPDATE apartments SET price = ? WHERE id = ? RETURNING name", price, id);
+  if (!row) return fail("Appartement introuvable.");
+  await log(user, `Prix de ${row.name} : ${money(price)} la nuit`);
+  refresh();
+  return ok("Prix enregistré.");
+}
+
+export async function savePrices(id, _, data) {
+  const user = await requireUser("apartments");
+  const field = reader(data);
+  const [price, weekend, month] = ["price", "price_weekend", "price_month"].map((k) => whole(field(k), 1));
+  const cleaning = whole(field("cleaning")) ?? (field("cleaning") ? undefined : 0);
+  const minimum = whole(field("min_nights"), 1, 365);
+  if ([price, weekend, month, cleaning].includes(undefined)) return fail("Les prix sont des nombres entiers de dirhams.");
+  if (!minimum) return fail("Le séjour minimum est d’au moins 1 nuit.");
+  if (weekend && !price) return fail("Indiquez aussi le prix des autres nuits.");
+  const row = await get("UPDATE apartments SET price = ?, price_weekend = ?, price_month = ?, cleaning = ?, min_nights = ? WHERE id = ? RETURNING name", price, weekend, month, cleaning, minimum, id);
+  if (!row) return fail("Appartement introuvable.");
+  await log(user, `Prix de ${row.name} : ${price ? money(price) : "sans prix"} la nuit${weekend ? `, ${money(weekend)} le week-end` : ""}${month ? `, ${money(month)} le mois` : ""}`);
+  refresh();
+  return ok("Prix enregistrés. Ils sont déjà sur le site.");
+}
+
+export async function addSeason(id, _, data) {
+  const user = await requireUser("apartments");
+  const field = reader(data);
+  const apartment = await getApartment(id);
+  if (!apartment) return fail("Appartement introuvable.");
+  const [name, first, last] = [field("name", 60), field("first_day", 10), field("last_day", 10)];
+  const [price, weekend] = [whole(field("price"), 1), whole(field("price_weekend"), 1)];
+  if (!name) return fail("Donnez un nom à la période, par exemple « Été ».");
+  if (!isDate(first) || !isDate(last) || last < first) return fail("Vérifiez les deux dates de la période.");
+  if (!price || weekend === undefined) return fail("Indiquez le prix par nuit, en dirhams.");
+  await run("INSERT INTO seasons (apartment_id, name, first_day, last_day, price, price_weekend) VALUES (?, ?, ?, ?, ?, ?)", apartment.id, name, first, last, price, weekend);
+  await log(user, `${apartment.name} : période ${name} ajoutée, ${money(price)} la nuit`);
+  refresh();
+  return ok("Période ajoutée.");
+}
+
+export async function deleteSeason(id) {
+  const user = await requireUser("apartments");
+  const row = await get("DELETE FROM seasons WHERE id = ? RETURNING name", id);
+  if (row) await log(user, `Période ${row.name} supprimée`);
+  refresh();
+  return null;
+}
+
+export async function moveApartment(id) {
+  await requireUser("apartments");
+  await tx(async (q) => {
+    const rows = await q.all("SELECT id FROM apartments WHERE status <> 'archived' ORDER BY position, id");
+    const at = rows.findIndex((r) => r.id === id);
+    if (at < 1) return;
+    [rows[at - 1], rows[at]] = [rows[at], rows[at - 1]];
+    for (const [position, r] of rows.entries()) await q.run("UPDATE apartments SET position = ? WHERE id = ?", position, r.id);
+  });
+  refresh();
+  return null;
+}
+
+// Bookings must stay in the accounts, so an apartment that had some is only put away
+export async function deleteApartment(id) {
+  const user = await requireUser("apartments");
+  const apartment = await getApartment(id);
+  if (!apartment) return fail("Appartement introuvable.");
+  const { n } = await get("SELECT COUNT(*) AS n FROM bookings WHERE apartment_id = ?", apartment.id);
+  if (n) {
+    await run("UPDATE apartments SET status = 'archived' WHERE id = ?", apartment.id);
+    await log(user, `Appartement ${apartment.name} archivé`);
+  } else {
+    await run("DELETE FROM apartments WHERE id = ?", apartment.id);
+    for (const p of apartment.photos) await removePhoto(dataDir, p.src.split("/").pop());
+    await log(user, `Appartement ${apartment.name} supprimé`);
+  }
+  refresh();
+  redirect("/gestion/appartements");
+}
+
+/* ---------- photos ---------- */
+
+export async function orderPhotos(apartmentId, ids) {
+  await requireUser("apartments");
+  if (!Array.isArray(ids)) return;
+  await tx(async (q) => {
+    for (const [position, id] of ids.slice(0, 200).entries()) await q.run("UPDATE photos SET position = ? WHERE id = ? AND apartment_id = ?", position, Number(id), Number(apartmentId));
+  });
+  refresh();
+}
+
+export async function saveCaption(id, _, data) {
+  await requireUser("apartments");
+  const photo = await get("SELECT caption FROM photos WHERE id = ?", id);
+  if (!photo) return fail("Photo introuvable.");
+  const old = JSON.parse(photo.caption);
+  const [fr, en] = [reader(data)("fr"), reader(data)("en")];
+  // The Spanish and Arabic captions no longer match once the text has changed
+  const same = (old.fr ?? "") === fr && (old.en ?? "") === en;
+  if (!same) await run("UPDATE photos SET caption = ? WHERE id = ?", JSON.stringify({ fr, en }), id);
+  refresh();
+  return ok("Enregistré.");
+}
+
+export async function deletePhoto(id) {
+  const user = await requireUser("apartments");
+  const row = await get("DELETE FROM photos WHERE id = ? RETURNING file, apartment_id", id);
+  if (!row) return null;
+  await removePhoto(dataDir, row.file);
+  const { name } = await get("SELECT name FROM apartments WHERE id = ?", row.apartment_id);
+  await log(user, `${name} : une photo supprimée`);
+  refresh();
+  return null;
+}
+
+/* ---------- availability ---------- */
+
+export async function addBlock(id, _, data) {
+  const user = await requireUser("apartments");
+  const field = reader(data);
+  const apartment = await getApartment(id);
+  if (!apartment) return fail("Appartement introuvable.");
+  const [from, to] = [field("from", 10), field("to", 10)];
+  const error = await blockNights(apartment.id, from, to, field("note", 120));
+  if (!error) await log(user, `${apartment.name} : dates bloquées du ${from} au ${to}`);
+  refresh();
+  return answer(error, "Dates bloquées.");
+}
+
+export async function removeBlock(id) {
+  const user = await requireUser("apartments");
+  await unblock(id);
+  await log(user, "Dates débloquées");
+  refresh();
+  return null;
+}
+
+export async function saveIcal(id, _, data) {
+  const user = await requireUser("apartments");
+  const url = reader(data)("ical_url", 600);
+  if (url && !/^https:\/\/[^\s/]+\/\S+$/.test(url)) return fail("Collez le lien complet donné par Airbnb, il commence par https.");
+  await run("UPDATE apartments SET ical_url = ?, ical_synced_at = NULL, ical_error = '' WHERE id = ?", url, id);
+  if (!url) await run("DELETE FROM ical_nights WHERE apartment_id = ?", id);
+  const apartment = await getApartment(id);
+  await syncIcal(apartment, 0);
+  const { ical_error: problem } = await getApartment(id);
+  await log(user, `${apartment.name} : calendrier Airbnb ${url ? "relié" : "retiré"}`);
+  refresh();
+  if (!url) return ok("Calendrier retiré.");
+  return problem ? fail(`Le calendrier ne répond pas (${problem}). Vérifiez le lien.`) : ok("Calendrier relié. Les nuits prises sur Airbnb sont bloquées ici.");
+}
+
+/* ---------- bookings ---------- */
+
+export async function addBooking(_, data) {
+  const user = await requireUser("bookings");
+  const admin = user.role === "admin";
+  const field = reader(data);
+  const name = field("name", 120);
+  if (!name) return fail("Indiquez le nom du client.");
+  const price = admin ? whole(field("price")) : null;
+  if (price === undefined) return fail("Le prix convenu est un nombre entier de dirhams.");
+  const months = whole(field("months"), 0, 12) ?? 0;
+  const { booking, error } = await createBooking({
+    apartmentId: Number(field("apartment")),
+    from: field("from", 10),
+    to: field("to", 10),
+    months,
+    guests: Number(field("guests")),
+    name,
+    email: field("email", 160),
+    phone: field("phone", 40),
+    note: field("note", 1000),
+    payment: field("payment") === "transfer" ? "transfer" : "cash",
+    lang: ["fr", "en", "es", "ar"].includes(field("lang")) ? field("lang") : "fr",
+    referrerId: admin ? Number(field("referrer")) || null : user.id,
+    price,
+    source: "agence",
+    user,
+  });
+  if (error === "price") return fail(admin ? "Cet appartement n’a pas de prix pour ce séjour. Indiquez le prix convenu." : "Cet appartement n’a pas encore de prix. Demandez à l’administrateur.");
+  if (error) return fail({ taken: "Une partie de ces nuits est déjà prise.", dates: "Vérifiez les dates.", guests: "L’appartement n’accueille pas autant de personnes.", gone: "Choisissez un appartement." }[error]);
+  after(() => mailBooking(booking));
+  refresh();
+  redirect(`/gestion/reservations/${booking.id}`);
+}
+
+export async function cancel(id) {
+  const user = await requireUser("payouts");
+  const error = await cancelBooking(id, user);
+  refresh();
+  return answer(error, "Réservation annulée, les nuits sont de nouveau libres.");
+}
+
+// The person who welcomes the guests also takes the cash
+export async function markPaid(id, paid) {
+  const user = await requireUser("tasks");
+  await setPaid(id, paid === true, user);
+  refresh();
+  return null;
+}
+
+export async function assignReferrer(id, _, data) {
+  const user = await requireUser("payouts");
+  const error = await setReferrer(id, Number(data.get("referrer")) || null, user);
+  refresh();
+  return answer(error, "Enregistré.");
+}
+
+/* ---------- commissions ---------- */
+
+function readRate(data) {
+  const type = data.get("rate_type") === "fixed" ? "fixed" : "percent";
+  const value = Number(String(data.get("rate_value") ?? "").replace(",", ".").replace(/\s/g, "") || NaN);
+  if (!Number.isFinite(value) || value < 0 || value > (type === "percent" ? 100 : 100_000)) return null;
+  return { type, value: type === "fixed" ? Math.round(value) : Math.round(value * 100) / 100 };
+}
+const wrongRate = "Indiquez un pourcentage entre 0 et 100, ou un montant en dirhams.";
+
+export async function saveRate(userId, _, data) {
+  const user = await requireUser("payouts");
+  const rate = readRate(data);
+  if (!rate) return fail(wrongRate);
+  const row = await get("UPDATE users SET rate_type = ?, rate_value = ? WHERE id = ? RETURNING name", rate.type, rate.value, userId);
+  if (!row) return fail("Personne introuvable.");
+  await log(user, `Commission de ${row.name} : ${rate.value} ${rate.type === "percent" ? "%" : "DH"}`);
+  refresh();
+  return ok("Taux enregistré. Il s’applique aux prochaines réservations.");
+}
+
+export async function saveApartmentRate(userId, _, data) {
+  const user = await requireUser("payouts");
+  const rate = readRate(data);
+  if (!rate) return fail(wrongRate);
+  const [person, apartment] = await Promise.all([get("SELECT name FROM users WHERE id = ?", userId), get("SELECT id, name FROM apartments WHERE id = ?", Number(data.get("apartment")) || 0)]);
+  if (!person || !apartment) return fail("Choisissez un appartement.");
+  await run(
+    "INSERT INTO apartment_rates (user_id, apartment_id, rate_type, rate_value) VALUES (?, ?, ?, ?) ON CONFLICT (user_id, apartment_id) DO UPDATE SET rate_type = excluded.rate_type, rate_value = excluded.rate_value",
+    userId, apartment.id, rate.type, rate.value,
+  );
+  await log(user, `Commission de ${person.name} pour ${apartment.name} : ${rate.value} ${rate.type === "percent" ? "%" : "DH"}`);
+  refresh();
+  return ok("Taux enregistré.");
+}
+
+export async function deleteApartmentRate(userId, apartmentId) {
+  await requireUser("payouts");
+  await run("DELETE FROM apartment_rates WHERE user_id = ? AND apartment_id = ?", userId, apartmentId);
+  refresh();
+  return null;
+}
+
+export async function pay(userId, _, data) {
+  const user = await requireUser("payouts");
+  const ids = data.getAll("booking").map(Number).filter(Boolean);
+  if (!ids.length) return fail("Cochez au moins une réservation.");
+  const sum = await payCommissions(userId, ids, user);
+  refresh();
+  return ok(`${money(sum)} marqués comme payés.`);
+}
+
+/* ---------- team ---------- */
+
+const emailOk = (email) => /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]{2,}$/.test(email);
+const brings = (role) => role === "commercial" || role === "courtier";
+
+async function newCode(name) {
+  const base = name.normalize("NFD").replace(/[^A-Za-z ]/g, "").trim().split(" ")[0].toUpperCase().slice(0, 12) || "HR";
+  for (;;) {
+    const code = `${base}${randomCode(3, "23456789")}`;
+    if (!(await get("SELECT id FROM users WHERE code = ?", code))) return code;
+  }
+}
+
+function readPerson(data) {
+  const field = reader(data);
+  const person = { name: field("name", 80), email: field("email", 160).toLowerCase() || null, phone: field("phone", 40), role: field("role") };
+  if (!person.name) return { error: "Indiquez un nom." };
+  if (!Object.hasOwn(roles, person.role)) return { error: "Choisissez un rôle." };
+  if (person.email && !emailOk(person.email)) return { error: "Adresse e-mail non valide." };
+  if (!person.email && person.role !== "courtier") return { error: "L’e-mail est obligatoire, il sert à se connecter." };
+  return { person };
+}
+
+export async function createPerson(_, data) {
+  const user = await requireUser("team");
+  const { person, error } = readPerson(data);
+  if (error) return fail(error);
+  const rate = brings(person.role) ? readRate(data) : { type: "percent", value: 0 };
+  if (!rate) return fail(wrongRate);
+  const password = person.email ? randomCode(12) : null;
+  try {
+    await run(
+      "INSERT INTO users (name, email, phone, role, password, code, rate_type, rate_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      person.name, person.email, person.phone, person.role, password && (await hashPassword(password)), brings(person.role) ? await newCode(person.name) : null, rate.type, rate.value, nowIso(),
+    );
+  } catch (e) {
+    if (isDuplicate(e)) return fail("Cet e-mail est déjà utilisé.");
+    throw e;
+  }
+  await log(user, `${roles[person.role]} ${person.name} ajouté à l’équipe`);
+  refresh();
+  return { ok: `${person.name} est dans l’équipe.`, secret: password, email: person.email };
+}
+
+export async function savePerson(id, _, data) {
+  const user = await requireUser("team");
+  const { person, error } = readPerson(data);
+  if (error) return fail(error);
+  const active = data.get("active") === "1";
+  if (id === user.id && (person.role !== "admin" || !active)) return fail("Vous ne pouvez pas retirer votre propre accès.");
+  const old = await get("SELECT code FROM users WHERE id = ?", id);
+  if (!old) return fail("Personne introuvable.");
+  try {
+    await run("UPDATE users SET name = ?, email = ?, phone = ?, role = ?, active = ?, code = ? WHERE id = ?", person.name, person.email, person.phone, person.role, active ? 1 : 0, old.code ?? (brings(person.role) ? await newCode(person.name) : null), id);
+  } catch (e) {
+    if (isDuplicate(e)) return fail("Cet e-mail est déjà utilisé.");
+    throw e;
+  }
+  if (!active || !person.email) await run("DELETE FROM sessions WHERE user_id = ?", id);
+  await log(user, `Fiche de ${person.name} modifiée${active ? "" : ", accès coupé"}`);
+  refresh();
+  return ok("Enregistré.");
+}
+
+export async function resetPassword(id) {
+  const user = await requireUser("team");
+  const person = await get("SELECT name, email FROM users WHERE id = ?", id);
+  if (!person?.email) return fail("Ajoutez d’abord une adresse e-mail.");
+  const password = randomCode(12);
+  await run("UPDATE users SET password = ? WHERE id = ?", await hashPassword(password), id);
+  await run("DELETE FROM sessions WHERE user_id = ?", id);
+  await log(user, `Nouveau mot de passe pour ${person.name}`);
+  return { ok: "Nouveau mot de passe créé.", secret: password, email: person.email };
+}
+
+/* ---------- tasks ---------- */
+
+// Admins manage every task, the others theirs and those nobody has taken
+async function taskFor(user, id) {
+  const task = await get("SELECT * FROM tasks WHERE id = ?", id);
+  return task && (user.role === "admin" || !task.user_id || task.user_id === user.id) ? task : null;
+}
+
+export async function addTask(_, data) {
+  const user = await requireUser("tasks");
+  const field = reader(data);
+  const [title, day] = [field("title"), field("day", 10)];
+  if (!title || !isDate(day)) return fail("Indiquez la tâche et le jour.");
+  const person = user.role === "admin" ? await get("SELECT id FROM users WHERE id = ? AND active = 1 AND role IN ('admin', 'accueil')", Number(field("user")) || 0) : user;
+  const apartment = await get("SELECT id FROM apartments WHERE id = ?", Number(field("apartment")) || 0);
+  await run("INSERT INTO tasks (kind, day, title, apartment_id, user_id) VALUES ('other', ?, ?, ?, ?)", day, title, apartment?.id ?? null, person?.id ?? null);
+  refresh();
+  return ok("Tâche ajoutée.");
+}
+
+export async function toggleTask(id) {
+  const user = await requireUser("tasks");
+  const task = await taskFor(user, id);
+  if (task) await run("UPDATE tasks SET done_at = ?, done_by = ? WHERE id = ?", task.done_at ? null : nowIso(), task.done_at ? null : user.id, id);
+  refresh();
+  return null;
+}
+
+export async function assignTask(id, _, data) {
+  await requireUser("team");
+  const person = await get("SELECT id FROM users WHERE id = ? AND active = 1 AND role IN ('admin', 'accueil')", Number(data.get("user")) || 0);
+  await run("UPDATE tasks SET user_id = ? WHERE id = ?", person?.id ?? null, id);
+  refresh();
+  return null;
+}
+
+export async function deleteTask(id) {
+  const user = await requireUser("tasks");
+  if (await taskFor(user, id)) await run("DELETE FROM tasks WHERE id = ? AND kind = 'other'", id);
+  refresh();
+  return null;
+}
+
+/* ---------- messages, settings ---------- */
+
+export async function toggleMessage(id) {
+  await requireUser("messages");
+  await run("UPDATE messages SET read_at = CASE WHEN read_at IS NULL THEN ? END WHERE id = ?", nowIso(), id);
+  refresh();
+  return null;
+}
+
+export async function deleteMessage(id) {
+  const user = await requireUser("messages");
+  if (!can(user, "settings")) return fail("Seul un administrateur peut supprimer un message.");
+  await run("DELETE FROM messages WHERE id = ?", id);
+  refresh();
+  return null;
+}
+
+export async function saveAgency(_, data) {
+  const user = await requireUser("settings");
+  const field = reader(data);
+  const values = { whatsapp: fullNumber(field("whatsapp", 30)), email: field("email", 160), phone: field("phone", 40), bank: field("bank", 600) };
+  if (values.whatsapp && !/^\+?[1-9]\d{8,14}$/.test(values.whatsapp)) return fail("Vérifiez le numéro WhatsApp, par exemple 06 00 00 00 00 ou +33 6 00 00 00 00.");
+  if (values.email && !emailOk(values.email)) return fail("Adresse e-mail non valide.");
+  await saveSettings(values);
+  await log(user, "Réglages de l’agence modifiés");
+  refresh();
+  return ok("Enregistré. Le site est à jour.");
+}

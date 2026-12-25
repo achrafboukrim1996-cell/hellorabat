@@ -1,0 +1,27 @@
+import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
+
+const derive = promisify(scrypt);
+const LETTERS = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+export async function hashPassword(password) {
+  const salt = randomBytes(16);
+  const key = await derive(password.normalize("NFKC"), salt, 32);
+  return `${salt.toString("hex")}:${key.toString("hex")}`;
+}
+
+export async function checkPassword(password, stored) {
+  const [salt, key] = (stored || `${"0".repeat(32)}:${"0".repeat(64)}`).split(":").map((part) => Buffer.from(part, "hex"));
+  const same = timingSafeEqual(await derive(password.normalize("NFKC"), salt, 32), key);
+  return Boolean(stored) && same;
+}
+
+// Letters and digits that cannot be mistaken for one another
+export function randomCode(length, letters = LETTERS) {
+  let out = "";
+  while (out.length < length) {
+    const byte = randomBytes(1)[0];
+    if (byte < 256 - (256 % letters.length)) out += letters[byte % letters.length];
+  }
+  return out;
+}
