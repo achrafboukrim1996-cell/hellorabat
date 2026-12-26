@@ -101,7 +101,8 @@ test("demander un prix : l’appartement, les dates et les voyageurs sont déjà
 });
 
 test("prix : la monnaie du pays, puis celle que le visiteur choisit, et toujours le prix exact en dirhams avant de réserver", async () => {
-  const see = async (url, ip, cookie = "") => (await (await fetch(base + url, { headers: { "x-real-ip": ip, cookie } })).text()).replace(/<script.*?<\/script>|<!-- -->/gs, "");
+  const see = async (url, ip, cookie = "") => (await (await fetch(base + url, { headers: { "x-real-ip": "8.8.4.4", "x-forwarded-for": `8.8.8.8, ${ip}`, cookie } })).text()).replace(/<script.*?<\/script>|<!-- -->/gs, "");
+  // The visitor invents the first two addresses above, only the last one comes from the server
   const [morocco, france, america] = ["105.158.0.1", "90.0.0.1", "8.8.8.8"];
   assert.match(await see("/appartements", morocco), /À partir de 600\u00a0DH/);
   assert.match(await see("/appartements", france), /À partir de 54\u00a0€/);
