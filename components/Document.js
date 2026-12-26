@@ -12,7 +12,7 @@ import { WhatsApp } from "./Icons";
 export default async function Document({ lang, children }) {
   const t = getDict(lang);
   const [apartments, settings, user, affiliate, client] = await Promise.all([publicApartments(), getSettings(), currentUser(), currentAffiliate(), currentClient()]);
-  const { whatsapp } = settings;
+  const whatsapp = settings.whatsapp && whatsappUrl(settings.whatsapp);
   const links = [
     { href: href(lang, "/appartements"), label: t.nav.apartments },
     { href: href(lang, "/services"), label: t.nav.services },
@@ -30,10 +30,10 @@ export default async function Document({ lang, children }) {
     <html lang={lang} dir={t.dir} className={fonts} data-scroll-behavior="smooth" suppressHydrationWarning>
       <body>
         <a className="skip" href="#contenu">{t.nav.skip}</a>
-        <Header lang={lang} t={t.nav} links={links} account={account} strip={strip} languages={languageList} />
+        <Header lang={lang} t={t.nav} links={links} account={account} strip={strip} languages={languageList} whatsapp={whatsapp} />
         <main id="contenu">{children}</main>
         <Footer lang={lang} t={t} links={links} languages={languageList} contact={settings} />
-        {whatsapp && <aside aria-label="WhatsApp"><a className="whatsapp" href={whatsappUrl(whatsapp)} target="_blank" rel="noopener noreferrer" aria-label={t.nav.whatsapp}><WhatsApp /></a></aside>}
+        {whatsapp && <aside aria-label="WhatsApp"><a className="whatsapp" href={whatsapp} target="_blank" rel="noopener noreferrer" aria-label={t.nav.whatsapp}><WhatsApp /></a></aside>}
       </body>
     </html>
   );

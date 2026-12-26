@@ -4,13 +4,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { href, stripLang } from "@/lib/routes";
-import { Check, Close, Menu } from "./Icons";
+import { Check, Close, Menu, WhatsApp } from "./Icons";
 import Logo from "./Logo";
 
-// Pages that open on a large photo with the booking form: the WhatsApp button waits until the visitor scrolls
+// Pages that open on a large photo with the booking form. On small screens the round WhatsApp button would cover it:
+// the header carries WhatsApp until the visitor scrolls.
 const onPhoto = (path) => path === "/" || /^\/appartements\/./.test(path);
 
-export default function Header({ lang, t, links, account, strip, languages }) {
+export default function Header({ lang, t, links, account, strip, languages, whatsapp }) {
   const path = stripLang(usePathname());
   const { short } = languages.find((l) => l.lang === lang);
   const [scrolled, setScrolled] = useState(false);
@@ -52,6 +53,7 @@ export default function Header({ lang, t, links, account, strip, languages }) {
         </nav>
         <div className="header-tools">
           <Link href={account.href} prefetch={false} className="header-account" aria-current={account.href === href(lang, path) ? "page" : undefined}><span>{account.label}</span></Link>
+          {whatsapp && <a className="icon-btn header-whatsapp" href={whatsapp} target="_blank" rel="noopener noreferrer" aria-label={t.whatsapp}><WhatsApp /></a>}
           <div className="langs" ref={langBox}>
             <button type="button" className="langs-btn" aria-expanded={langOpen} aria-controls="langues" aria-label={`${short}, ${t.language}`} onClick={() => setLangOpen(!langOpen)}>
               <span>{short}</span>

@@ -116,6 +116,10 @@ input[type="checkbox"]:checked { border-color: var(--ink); background: var(--ink
 .langs-list a[aria-current] { font-weight: 600; }
 .langs-list svg { width: 16px; height: 16px; }
 .burger { margin-inline-end: -12px; }
+.header-whatsapp { display: none; }
+.header-whatsapp svg { width: 25px; height: 25px; }
+@media (hover: hover) { .header-whatsapp:hover { background: rgb(17 17 17 / .06); } }
+@media (min-width: 350px) and (max-width: 1279px) { .header.at-top .header-whatsapp { display: grid; } } /* no room on the narrowest phones */
 @media (min-width: 1160px) {
   .nav { display: flex; }
   .header-tools { gap: 12px; }
@@ -784,12 +788,14 @@ input[type="checkbox"]:checked { border-color: var(--ink); background: var(--ink
 @media (min-width: 768px) { .mobile-bar { display: none; } }
 
 .whatsapp { position: fixed; z-index: 39; bottom: 20px; inset-inline-end: 20px; display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; background: var(--brand); color: #fff; box-shadow: 0 0 0 1px rgb(255 255 255 / .2), 0 8px 24px rgb(17 17 17 / .22); transition: background-color .2s, transform .35s var(--ease), bottom .35s var(--ease), opacity .25s, visibility .25s; }
-/* out of the way of the booking form at the top of a page, and of the summary while booking */
-body:has(.header.at-top) .whatsapp, body:has(.checkout) .whatsapp { visibility: hidden; opacity: 0; }
+/* out of the way of the summary while booking and, on small screens, of the booking form at the top of a page */
+body:has(.checkout) .whatsapp { visibility: hidden; opacity: 0; }
+@media (max-width: 1279px) { body:has(.header.at-top) .whatsapp { visibility: hidden; opacity: 0; } }
 .whatsapp:hover { background: var(--brand-hover); }
 .whatsapp:focus-visible { outline-color: var(--ink); }
 @media (max-width: 767px) { body:has(.mobile-bar.is-on) .whatsapp { bottom: 92px; } }
 @media (min-width: 768px) { .whatsapp { bottom: 28px; inset-inline-end: 28px; } }
+@media (min-width: 1280px) and (max-width: 1365px) { .whatsapp { inset-inline-end: 10px; } } /* beside the booking bar */
 
 /* ---------- motion ---------- */
 .opening { display: none; }
