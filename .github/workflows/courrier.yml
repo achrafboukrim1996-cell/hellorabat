@@ -1,4 +1,4 @@
-# Reads the mail setup of the server, changes nothing. The answer is encrypted: this log is public.
+# Used once: creates the mailbox of the site. The password is made on the server and stays there. The answer is encrypted: this log is public.
 name: Courrier
 on:
   push:
@@ -21,26 +21,32 @@ jobs:
           printf '%s\n' "$KEY" > ~/.ssh/server && chmod 600 ~/.ssh/server
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           cat > read.sh <<'END'
-          echo "== mailboxes"; uapi --output=json Email list_pops skip_main=1
-          echo; echo "== forwarders"; uapi --output=json Email list_forwarders domain=hellorabat.ma
-          echo; echo "== dkim"; uapi --output=json EmailAuth validate_current_dkims domain=hellorabat.ma
-          echo; echo "== spf"; uapi --output=json EmailAuth validate_current_spfs domain=hellorabat.ma
-          echo; echo "== env file"; ls -la ~/hellorabat/.env* 2>&1
+          set -eo pipefail
+          umask 077
+          address=contact@hellorabat.ma
+          file=~/hellorabat/.env.local
+          [ ! -e "$file" ] || { echo "The settings file already exists, nothing was changed"; exit 1; }
+          uapi --output=json Email list_pops skip_main=1 < /dev/null | grep -q "$address" && { echo "The mailbox already exists, nothing was changed"; exit 1; }
+          password="$(openssl rand -hex 16)Aa9-"
+          printf '{"email":"contact","domain":"hellorabat.ma","password":"%s","quota":1024,"send_welcome_email":0}' "$password" > ~/.courrier.json
+          echo "== mailbox"; uapi --input=json --output=json Email add_pop < ~/.courrier.json || true
+          rm -f ~/.courrier.json
+          echo; uapi --output=json Email list_pops skip_main=1 < /dev/null | grep -q "$address" || { echo "The mailbox was not created, the site was not changed"; exit 1; }
+          printf 'SMTP_URL=smtps://contact%%40hellorabat.ma:%s@mercury.capconnect.com:465\nMAIL_FROM="HelloRabat <%s>"\n' "$password" "$address" > "$file"
+          unset password
+          ls -l "$file"
+          set +e
           . ~/nodevenv/hellorabat/22/bin/activate
           cd ~/hellorabat
-          echo "== site"
-          node --no-warnings -e '
-            const { DatabaseSync } = require("node:sqlite");
-            const d = new DatabaseSync(process.env.HOME + "/hellorabat-data/hellorabat.db", { readOnly: true });
-            console.log(JSON.stringify(d.prepare("SELECT slug, price, price_weekend, price_month, cleaning, min_nights FROM apartments").all()));
-            console.log("settings filled in:", d.prepare("SELECT key FROM settings WHERE value <> ?").all("").map((r) => r.key).join(", "));'
-          echo "== ports"
+          echo "== sending, with the site's own settings and package"
           node -e '
-            const tls = require("node:tls"), net = require("node:net");
-            const see = (name, s) => { s.setTimeout(6000, () => { console.log(name, "timeout"); s.destroy(); }); s.on("error", (e) => console.log(name, e.code || e.message)); s.once("data", (b) => { console.log(name, String(b).trim().slice(0, 120)); s.destroy(); }); };
-            see("mercury:465", tls.connect({ host: "mercury.capconnect.com", port: 465, servername: "mercury.capconnect.com" }));
-            see("mail.hellorabat.ma:465", tls.connect({ host: "mail.hellorabat.ma", port: 465, servername: "mail.hellorabat.ma" }));
-            see("localhost:25", net.connect(25, "localhost"));'
+            require("@next/env").loadEnvConfig(process.cwd(), false);
+            const t = require("nodemailer").createTransport(process.env.SMTP_URL, { connectionTimeout: 8000, greetingTimeout: 8000, socketTimeout: 12000 });
+            t.sendMail({ from: process.env.MAIL_FROM, to: "contact@hellorabat.ma", subject: "essai-branchement-hellorabat", text: "Essai du site." }).then((r) => console.log("sent", r.accepted, r.response), (e) => { console.log("NOT SENT", e.code, e.message); process.exit(1); });' < /dev/null
+          for i in 1 2 3 4 5 6 7 8; do sleep 2; got=$(grep -rl "Subject: essai-branchement-hellorabat" ~/mail/hellorabat.ma/contact/ 2> /dev/null | head -1); [ -n "$got" ] && break; done
+          if [ -n "$got" ]; then echo "received"; grep -iE "^(from|dkim-signature|x-spam-status):" "$got" | cut -c1-120; rm -f "$got"; else echo "NOT RECEIVED"; fi
+          echo "== restart"; touch tmp/restart.txt
+          cloudlinux-selector restart --json --interpreter nodejs --app-root hellorabat < /dev/null
           END
           ssh -i ~/.ssh/server -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -p "$PORT" "$ACCOUNT@$HOST" 'bash -s' < read.sh > answer.txt 2>&1 || echo "exit $?" >> answer.txt
           echo "BEGIN"; openssl enc -aes-256-cbc -pbkdf2 -a -A -pass env:CHECK_KEY < answer.txt; echo; echo "END"
