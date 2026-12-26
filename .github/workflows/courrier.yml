@@ -1,0 +1,46 @@
+# Reads the mail setup of the server, changes nothing. The answer is encrypted: this log is public.
+name: Courrier
+on:
+  push:
+    branches: [essai-courrier]
+permissions: {}
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    env:
+      HOST: ${{ vars.SERVER_HOST }}
+      PORT: ${{ vars.SERVER_PORT || '22' }}
+      ACCOUNT: ${{ secrets.SERVER_USER }}
+      KEY: ${{ secrets.SERVER_KEY }}
+      KNOWN_HOSTS: ${{ vars.SERVER_KNOWN_HOSTS }}
+      CHECK_KEY: ${{ secrets.CHECK_KEY }}
+    steps:
+      - run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/server && chmod 600 ~/.ssh/server
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cat > read.sh <<'END'
+          echo "== mailboxes"; uapi --output=json Email list_pops skip_main=1
+          echo; echo "== forwarders"; uapi --output=json Email list_forwarders domain=hellorabat.ma
+          echo; echo "== dkim"; uapi --output=json EmailAuth validate_current_dkims domain=hellorabat.ma
+          echo; echo "== spf"; uapi --output=json EmailAuth validate_current_spfs domain=hellorabat.ma
+          echo; echo "== env file"; ls -la ~/hellorabat/.env* 2>&1
+          . ~/nodevenv/hellorabat/22/bin/activate
+          cd ~/hellorabat
+          echo "== site"
+          node --no-warnings -e '
+            const { DatabaseSync } = require("node:sqlite");
+            const d = new DatabaseSync(process.env.HOME + "/hellorabat-data/hellorabat.db", { readOnly: true });
+            console.log(JSON.stringify(d.prepare("SELECT slug, price, price_weekend, price_month, cleaning, min_nights FROM apartments").all()));
+            console.log("settings filled in:", d.prepare("SELECT key FROM settings WHERE value <> ?").all("").map((r) => r.key).join(", "));'
+          echo "== ports"
+          node -e '
+            const tls = require("node:tls"), net = require("node:net");
+            const see = (name, s) => { s.setTimeout(6000, () => { console.log(name, "timeout"); s.destroy(); }); s.on("error", (e) => console.log(name, e.code || e.message)); s.once("data", (b) => { console.log(name, String(b).trim().slice(0, 120)); s.destroy(); }); };
+            see("mercury:465", tls.connect({ host: "mercury.capconnect.com", port: 465, servername: "mercury.capconnect.com" }));
+            see("mail.hellorabat.ma:465", tls.connect({ host: "mail.hellorabat.ma", port: 465, servername: "mail.hellorabat.ma" }));
+            see("localhost:25", net.connect(25, "localhost"));'
+          END
+          ssh -i ~/.ssh/server -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -p "$PORT" "$ACCOUNT@$HOST" 'bash -s' < read.sh > answer.txt 2>&1 || echo "exit $?" >> answer.txt
+          echo "BEGIN"; openssl enc -aes-256-cbc -pbkdf2 -a -A -pass env:CHECK_KEY < answer.txt; echo; echo "END"
