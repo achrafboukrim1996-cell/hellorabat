@@ -10,7 +10,8 @@ const { confirmEmail } = await import("../lib/server/accounts.js");
 const { joinAffiliates, setAffiliateStatus } = await import("../lib/server/affiliates.js");
 const { logIn, logOut } = await import("../lib/server/auth.js");
 const { attributionLog, cancelBooking, createBooking, getBooking, setReferrer } = await import("../lib/server/bookings.js");
-const { all, get, run } = await import("../lib/server/db.js");
+const { setRate } = await import("../lib/server/commissions.js");
+const { all, get, tx } = await import("../lib/server/db.js");
 const { clicksOf, linkOf, openLink, referralDays, referrerOfVisitor } = await import("../lib/server/referral.js");
 const { getSettings, saveSettings } = await import("../lib/server/settings.js");
 
@@ -32,20 +33,21 @@ async function sendForm(more = {}) {
   for (const [name, value] of Object.entries({ slug: "test-agdal", lang: "fr", from, to: addDays(from, 2), months: 0, guests: 2, total: 1350, name: "Client Test", phone: "0612345678", payment: "cash", ...more })) data.set(name, value);
   const before = (await get("SELECT COALESCE(MAX(id), 0) AS id FROM bookings")).id;
   const error = await reserve(null, data).catch((e) => (/^redirect \S*\/reservation\//.test(e.message) ? null : Promise.reject(e)));
-  return { error, booking: await get("SELECT * FROM bookings WHERE id > ?", before), from };
+  const made = await get("SELECT id FROM bookings WHERE id > ?", before);
+  return { error, booking: made && (await getBooking(made.id)), from };
 }
 
 test("sans lien : la réservation est celle d’avant, comptée à personne", async () => {
   const { error, booking: b } = await sendForm();
   assert.equal(error, null);
-  assert.deepEqual([b.referrer_id, b.rate_type, b.rate_value, b.commission, b.created_by, b.client_id, b.total, b.source], [null, null, null, 0, null, null, 1350, "site"]);
+  assert.deepEqual([b.referrer_id, b.fee_type, b.fee_value, b.fee, b.created_by, b.client_id, b.total, b.source], [null, null, null, 0, null, null, 1350, "site"]);
   assert.deepEqual(await attributionLog(b.id), []);
 });
 
 test("avec un lien : la réservation est comptée à la bonne personne, avec sa trace", async () => {
   await openLink("omar333");
   const { booking: b } = await sendForm();
-  assert.deepEqual([b.referrer_id, b.commission, b.created_by], [people.omar, 200, null]);
+  assert.deepEqual([b.referrer_id, b.fee, b.created_by], [people.omar, 20000, null]);
   assert.deepEqual((await attributionLog(b.id)).map((l) => [l.author, l.old_value, l.new_value]), [["Lien partagé", "", "Omar Courtier"]]);
 });
 
@@ -93,7 +95,7 @@ test("réservation faite par l’affilié : à son compte, même après le lien 
   await openLink("CARIM222");
   await logIn("omar@test.local", PASSWORD);
   const { booking: b } = await sendForm({ agent: 1, name: "Client D’Omar" });
-  assert.deepEqual([b.referrer_id, b.created_by, b.client_id, b.commission, b.guest_name, b.source], [people.omar, people.omar, null, 200, "Client D’Omar", "site"]);
+  assert.deepEqual([b.referrer_id, b.created_by, b.client_id, b.fee, b.guest_name, b.source], [people.omar, people.omar, null, 20000, "Client D’Omar", "site"]);
   assert.deepEqual((await attributionLog(b.id)).map((l) => l.author), ["Omar Courtier"]);
 });
 
@@ -112,10 +114,10 @@ test("réservation faite par l’affilié : mêmes contrôles que pour un client
 test("champs ajoutés au formulaire : sans aucun effet", async () => {
   const forged = { referrer: people.omar, referrer_id: people.omar, referrerId: people.omar, commission: 9999, rate_value: 100, rate_type: "percent", price: 1, created_by: people.omar, user: people.omar };
   const { booking: b } = await sendForm(forged);
-  assert.deepEqual([b.referrer_id, b.commission, b.rate_value, b.created_by, b.total], [null, 0, null, null, 1350]);
+  assert.deepEqual([b.referrer_id, b.fee, b.fee_value, b.created_by, b.total], [null, 0, null, null, 1350]);
   await logIn("omar@test.local", PASSWORD);
   const { booking: c } = await sendForm({ ...forged, agent: 1, referrer: people.carim, referrer_id: people.carim });
-  assert.deepEqual([c.referrer_id, c.commission, c.rate_type, c.rate_value, c.total], [people.omar, 200, "fixed", 200, 1350]);
+  assert.deepEqual([c.referrer_id, c.fee, c.fee_type, c.fee_value, c.total], [people.omar, 20000, "fixed", 20000, 1350]);
 });
 
 test("session terminée : l’affilié est prévenu, rien n’est réservé sans lui", async () => {
@@ -151,9 +153,9 @@ test("correction par le propriétaire : une seule personne, chaque changement es
   await openLink("CARIM222");
   const { id } = (await sendForm()).booking;
   assert.equal(await setReferrer(id, people.omar, admin), null);
-  assert.deepEqual([(await getBooking(id)).referrer_id, (await getBooking(id)).commission], [people.omar, 200]);
+  assert.deepEqual([(await getBooking(id)).referrer_id, (await getBooking(id)).fee], [people.omar, 20000]);
   assert.equal(await setReferrer(id, null, admin), null);
-  assert.deepEqual([(await getBooking(id)).referrer_id, (await getBooking(id)).commission], [null, 0]);
+  assert.deepEqual([(await getBooking(id)).referrer_id, (await getBooking(id)).fee], [null, 0]);
   assert.equal(await setReferrer(id, people.carim, admin), null);
   assert.deepEqual((await attributionLog(id)).map((l) => `${l.author} : ${l.old_value} > ${l.new_value}`), ["Admin Test :  > Carim Commercial", "Admin Test : Omar Courtier > ", "Admin Test : Carim Commercial > Omar Courtier", "Lien partagé :  > Carim Commercial"]);
 });
@@ -161,11 +163,12 @@ test("correction par le propriétaire : une seule personne, chaque changement es
 test("correction : le même nom garde le taux du jour de la réservation", async () => {
   const from = nextStay();
   const { booking: b } = await createBooking({ apartmentId: flats.agdal, from, to: addDays(from, 2), guests: 2, name: "Client", phone: "0612345678", payment: "cash", source: "site", referrerId: people.carim });
-  await run("UPDATE users SET rate_value = 50 WHERE id = ?", people.carim);
+  const rate = (rate_value) => tx((q) => setRate(q, admin, people.carim, null, { rate_type: "percent", rate_value }));
+  await rate(5000);
   assert.equal(await setReferrer(b.id, people.carim, admin), null);
-  assert.equal((await getBooking(b.id)).commission, 120);
+  assert.equal((await getBooking(b.id)).fee, 12000);
   assert.equal((await attributionLog(b.id)).length, 1);
-  await run("UPDATE users SET rate_value = 10 WHERE id = ?", people.carim);
+  await rate(1000);
 });
 
 test("correction refusée : personne suspendue ou étrangère, réservation annulée ou inconnue", async () => {

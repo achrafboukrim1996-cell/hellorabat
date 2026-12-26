@@ -8,13 +8,14 @@ import { blockNights, freeSlug, getApartment, syncIcal, unblock } from "@/lib/se
 import { emailOk } from "@/lib/server/accounts";
 import { keepAffiliate, newCode, readBank, setAffiliateStatus, vouchFor } from "@/lib/server/affiliates";
 import { can, log, logOut, requireUser, roles } from "@/lib/server/auth";
-import { cancelBooking, createBooking, payCommissions, setPaid, setReferrer } from "@/lib/server/bookings";
-import { all, dataDir, get, isDuplicate, nowIso, run, tx } from "@/lib/server/db";
+import { cancelBooking, changeBooking, createBooking, setPaid, setReferrer } from "@/lib/server/bookings";
+import { payCommissions, setRate } from "@/lib/server/commissions";
+import { dataDir, get, isDuplicate, nowIso, run, tx } from "@/lib/server/db";
 import { removePhoto } from "@/lib/server/files";
 import { mailBooking } from "@/lib/server/mail";
 import { checkPassword, hashPassword, randomCode } from "@/lib/server/password";
 import { fullNumber, saveSettings } from "@/lib/server/settings";
-import { money } from "@/lib/pricing";
+import { centimes, money } from "@/lib/pricing";
 
 // Every action here can be called from outside the forms, so each one checks who is asking and what it is given.
 // They answer { ok } or { error } with a sentence to show.
@@ -344,6 +345,17 @@ export async function cancel(id) {
   return answer(error, "Réservation annulée, les nuits sont de nouveau libres.");
 }
 
+// The guest sees the new dates and price on the page of their booking, but nobody writes to them
+export async function changeStay(id, _, data) {
+  const user = await requireUser("payouts");
+  const field = reader(data);
+  const price = whole(field("price"));
+  if (price === undefined) return fail("Le prix total est un nombre entier de dirhams.");
+  const result = await changeBooking(id, { from: field("from", 10), to: field("to", 10), price }, user);
+  refresh();
+  return result;
+}
+
 // The person who welcomes the guests also takes the cash
 export async function markPaid(id, paid) {
   const user = await requireUser("tasks");
@@ -361,54 +373,39 @@ export async function assignReferrer(id, _, data) {
 
 /* ---------- commissions ---------- */
 
+// In hundredths, read digit by digit: "12,5" is 1250. Gives "" when nothing is typed, null when it is not a rate.
 function readRate(data) {
-  const type = data.get("rate_type") === "fixed" ? "fixed" : "percent";
-  const value = Number(String(data.get("rate_value") ?? "").replace(",", ".").replace(/\s/g, "") || NaN);
-  if (!Number.isFinite(value) || value < 0 || value > (type === "percent" ? 100 : 100_000)) return null;
-  return { type, value: type === "fixed" ? Math.round(value) : Math.round(value * 100) / 100 };
+  const text = reader(data)("rate_value", 20).replace(/\s|%|dhs?|mad/gi, "");
+  if (!text) return "";
+  const [, units, rest = ""] = /^(\d{1,6})(?:[.,](\d{1,2}))?$/.exec(text) ?? [];
+  const rate = { rate_type: data.get("rate_type") === "fixed" ? "fixed" : "percent", rate_value: Number(units) * 100 + Number(rest.padEnd(2, "0")) };
+  return rate.rate_value <= (rate.rate_type === "percent" ? 10_000 : 10_000_000) ? rate : null;
 }
-const wrongRate = "Indiquez un pourcentage entre 0 et 100, ou un montant en dirhams.";
+const wrongRate = "Indiquez un pourcentage entre 0 et 100, ou un montant en dirhams, avec deux chiffres après la virgule au plus.";
 
+// The rate of one person or (null) of everybody, for the apartment chosen in the form or for all of them
 export async function saveRate(userId, _, data) {
   const user = await requireUser("payouts");
   const rate = readRate(data);
   if (!rate) return fail(wrongRate);
-  const row = await get("UPDATE users SET rate_type = ?, rate_value = ? WHERE id = ? RETURNING name", rate.type, rate.value, userId);
-  if (!row) return fail("Personne introuvable.");
-  await log(user, `Commission de ${row.name} : ${rate.value} ${rate.type === "percent" ? "%" : "DH"}`);
+  const apartmentId = data.has("apartment") ? Number(data.get("apartment")) || 0 : null;
+  const error = await tx((q) => setRate(q, user, userId, apartmentId, rate));
   refresh();
-  return ok("Taux enregistré. Il s’applique aux prochaines réservations.");
+  return answer(error, "Taux enregistré. Il s’applique aux prochaines réservations.");
 }
 
-export async function saveApartmentRate(userId, _, data) {
+export async function removeRate(userId, apartmentId) {
   const user = await requireUser("payouts");
-  const rate = readRate(data);
-  if (!rate) return fail(wrongRate);
-  const [person, apartment] = await Promise.all([get("SELECT name FROM users WHERE id = ?", userId), get("SELECT id, name FROM apartments WHERE id = ?", Number(data.get("apartment")) || 0)]);
-  if (!person || !apartment) return fail("Choisissez un appartement.");
-  await run(
-    "INSERT INTO apartment_rates (user_id, apartment_id, rate_type, rate_value) VALUES (?, ?, ?, ?) ON CONFLICT (user_id, apartment_id) DO UPDATE SET rate_type = excluded.rate_type, rate_value = excluded.rate_value",
-    userId, apartment.id, rate.type, rate.value,
-  );
-  await log(user, `Commission de ${person.name} pour ${apartment.name} : ${rate.value} ${rate.type === "percent" ? "%" : "DH"}`);
+  const error = await tx((q) => setRate(q, user, userId, apartmentId, null));
   refresh();
-  return ok("Taux enregistré.");
-}
-
-export async function deleteApartmentRate(userId, apartmentId) {
-  await requireUser("payouts");
-  await run("DELETE FROM apartment_rates WHERE user_id = ? AND apartment_id = ?", userId, apartmentId);
-  refresh();
-  return null;
+  return error ? fail(error) : null;
 }
 
 export async function pay(userId, _, data) {
   const user = await requireUser("payouts");
-  const ids = data.getAll("booking").map(Number).filter(Boolean);
-  if (!ids.length) return fail("Cochez au moins une réservation.");
-  const sum = await payCommissions(userId, ids, user);
+  const { amount, error } = await payCommissions(userId, data.getAll("line").map(Number), user);
   refresh();
-  return ok(`${money(sum)} marqués comme payés.`);
+  return answer(error, `${centimes(amount ?? 0)} marqués comme payés.`);
 }
 
 /* ---------- team ---------- */
@@ -432,16 +429,17 @@ export async function createPerson(_, data) {
   const user = await requireUser("team");
   const { person, details, error } = readPerson(data);
   if (error) return fail(error);
-  const rate = brings(person.role) ? readRate(data) : { type: "percent", value: 0 };
-  if (!rate) return fail(wrongRate);
+  const rate = brings(person.role) ? readRate(data) : "";
+  if (rate === null) return fail(wrongRate);
   const password = person.email ? randomCode(12) : null;
   try {
     const hash = password && (await hashPassword(password));
     await tx(async (q) => {
       const { lastInsertRowid } = await q.run(
-        "INSERT INTO users (name, email, phone, role, password, code, rate_type, rate_value, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        person.name, person.email, person.phone, person.role, hash, brings(person.role) ? await newCode(person.name, q) : null, rate.type, rate.value, nowIso(),
+        "INSERT INTO users (name, email, phone, role, password, code, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        person.name, person.email, person.phone, person.role, hash, brings(person.role) ? await newCode(person.name, q) : null, nowIso(),
       );
+      if (rate) await setRate(q, user, lastInsertRowid, null, rate); // else the default rate applies
       if (person.role === "courtier") await keepAffiliate(q, lastInsertRowid, { ...details, active: true, joins: true, vouched: Boolean(person.email) }, user);
     });
   } catch (e) {

@@ -1,15 +1,20 @@
 import { notFound } from "next/navigation";
-import { assignReferrer, cancel, markPaid } from "@/app/gestion/actions";
+import { assignReferrer, cancel, changeStay, markPaid } from "@/app/gestion/actions";
 import ScrollTop from "@/components/ScrollTop";
 import ActionForm from "@/components/gestion/ActionForm";
+import ChangeStay from "@/components/gestion/ChangeStay";
 import { Card, Head, Save, Select, Tag, day, moment } from "@/components/gestion/ui";
-import { money } from "@/lib/pricing";
+import { today } from "@/lib/dates";
+import { centimes, money, rateText } from "@/lib/pricing";
 import { href } from "@/lib/routes";
+import { getApartment, takenByOthers, toRanges } from "@/lib/server/apartments";
 import { requireUser } from "@/lib/server/auth";
-import { attributionLog, getBooking, rateLabel } from "@/lib/server/bookings";
+import { attributionLog, getBooking } from "@/lib/server/bookings";
+import { bookingLines, earned } from "@/lib/server/commissions";
 import { all } from "@/lib/server/db";
 import { guestText } from "@/lib/server/mail";
 import { fullNumber, whatsappUrl } from "@/lib/server/settings";
+import { notes, states } from "@/lib/server/statement";
 
 export const metadata = { title: "Réservation" };
 
@@ -21,6 +26,9 @@ export default async function Page({ params }) {
   const people = admin ? await all("SELECT id, name FROM users WHERE role IN ('commercial', 'courtier') AND (active = 1 OR id = ?) ORDER BY name", b.referrer_id ?? 0) : [];
   const changes = admin ? await attributionLog(b.id) : [];
   const open = b.status === "confirmed";
+  // A commercial only sees their own commission, even on a booking that was somebody else's before
+  const lines = (await bookingLines(b.id)).filter((l) => admin || l.user_id === user.id);
+  const [apartment, taken] = admin && open ? [await getApartment(b.apartment_id), toRanges(await takenByOthers(b, b.check_in < today() ? b.check_in : today(), "9999"))] : [];
   const mobile = fullNumber(b.guest_phone);
   const onWhatsapp = mobile.replace(/\D/g, "").length > 9;
   const rows = [
@@ -60,11 +68,28 @@ export default async function Page({ params }) {
           </div>
         )}
       </Card>
-      <Card title="Commission" note={b.commission_paid_at ? `Payée le ${day(b.commission_paid_at.slice(0, 10))}.` : ""}>
-        <p>{b.referrer ? <>{b.referrer} : <strong>{money(open || b.commission_paid_at ? b.commission : 0)}</strong> ({rateLabel(b.rate_type, b.rate_value)})</> : "Aucun apporteur."}</p>
-        {admin && open && !b.commission_paid_at && (
+      {admin && open && (
+        <Card title="Changer les dates ou le prix" note="Le client n’est pas prévenu automatiquement. La commission suit, avec le taux du jour de la réservation.">
+          <ActionForm action={changeStay.bind(null, b.id)} className="g-form">
+            <ChangeStay key={`${b.check_in} ${b.check_out} ${b.total}`} booking={{ check_in: b.check_in, check_out: b.check_out, cleaning: b.cleaning, total: b.total }} apartment={(({ price, price_weekend, price_month, cleaning, seasons }) => ({ price, price_weekend, price_month, cleaning, seasons }))(apartment)} taken={taken} />
+            <Save>Changer la réservation</Save>
+          </ActionForm>
+        </Card>
+      )}
+      <Card title="Commission">
+        {lines.length === 0 ? <p>Aucun apporteur.</p> : (
+          <ul className="g-plain">
+            {lines.map((l) => (
+              <li key={l.id}>
+                <span>{l.person} : <strong>{centimes(earned(l))}</strong>{l.kind === "booking" && l.state !== "cancelled" && ` (${l.rate_type === "fixed" ? "montant fixe" : `${rateText(l.rate_type, l.rate_value)} sur ${centimes(l.base)}`})`}{l.kind === "adjustment" && <small className="g-why">{notes[l.note]}</small>}</span>
+                <span className="g-soft">{l.state === "paid" ? `${l.amount < 0 ? "Déduite" : "Payée"}, ${day(l.paid_on)}` : l.state === "pending" ? "À payer après le séjour" : l.note === "moved" && l.kind === "booking" ? "Annulée, comptée à quelqu’un d’autre" : l.amount < 0 ? "À déduire" : states[l.state]}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {admin && open && (
           <ActionForm action={assignReferrer.bind(null, b.id)} className="g-form">
-            <Select key={b.referrer_id} label="Apporteur" name="referrer" defaultValue={b.referrer_id ?? ""} options={[["", "Personne"], ...people.map((p) => [p.id, p.name])]} hint="La commission est recalculée avec son taux actuel." />
+            <Select key={b.referrer_id} label="Apporteur" name="referrer" defaultValue={b.referrer_id ?? ""} options={[["", "Personne"], ...people.map((p) => [p.id, p.name])]} hint={b.fee_paid_on ? "La commission est déjà payée : elle sera déduite des prochaines de cette personne." : "La commission est calculée avec le taux actuel de la nouvelle personne."} />
             <Save />
           </ActionForm>
         )}

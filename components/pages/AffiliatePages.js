@@ -4,13 +4,12 @@ import { askAffiliation, leave, saveAffiliateDetails, saveAffiliatePassword } fr
 import { labelled, plural } from "@/lib/booking";
 import { formatDate, formatRange } from "@/lib/dates";
 import { getDict } from "@/lib/i18n";
-import { money, rateText } from "@/lib/pricing";
+import { centimes, rateText } from "@/lib/pricing";
 import { href } from "@/lib/routes";
 import { showBank } from "@/lib/server/affiliates";
 import { publicApartments } from "@/lib/server/apartments";
 import { currentAffiliate } from "@/lib/server/auth";
-import { commissionLines } from "@/lib/server/bookings";
-import { all } from "@/lib/server/db";
+import { commissionLines, earned, ratesOf, sumOf } from "@/lib/server/commissions";
 import { mailReady } from "@/lib/server/mail";
 import { clicksOf, linkOf, publicAddress, referralDays } from "@/lib/server/referral";
 import AccountForm from "../AccountForm";
@@ -56,17 +55,14 @@ export async function AffiliatePage({ lang }) {
     );
   }
 
-  const [lines, rates, apartments, address, days, clicks] = await Promise.all([
-    commissionLines(me.id),
-    all("SELECT r.rate_type, r.rate_value, r.apartment_id, a.name FROM apartment_rates r JOIN apartments a ON a.id = r.apartment_id WHERE r.user_id = ? ORDER BY a.name", me.id),
-    publicApartments(),
-    publicAddress(),
-    referralDays(),
-    clicksOf(me.id),
-  ]);
-  const sum = (paid) => money(lines.reduce((n, b) => n + (Boolean(b.commission_paid_at) === paid ? b.commission : 0), 0), t.locale);
+  const [lines, apartments, address, days, clicks] = await Promise.all([commissionLines(me.id), publicApartments(), publicAddress(), referralDays(), clicksOf(me.id)]);
+  const { usual, special } = await ratesOf(me.id, apartments);
+  const sum = (state) => centimes(sumOf(lines, state), t.locale);
+  const rate = (r) => rateText(r.rate_type, r.rate_value, t.locale);
+  const brought = new Set(lines.filter((l) => l.booking_status === "confirmed" && l.referrer_id === me.id).map((l) => l.booking_id)).size;
   const copy = (text) => <span className="aff-copy"><code dir="ltr">{text}</code><CopyButton className="link" text={text} label={w.copy} copied={w.copied} /></span>;
-  const state = (b) => (b.status === "cancelled" ? t.account.mine.status.cancelled : b.commission_paid_at ? w.paidOn.replace("{date}", formatDate(b.commission_paid_at.slice(0, 10), t.locale, { day: "numeric", month: "long", year: "numeric" })) : w.due);
+  const long = { day: "numeric", month: "long", year: "numeric" };
+  const state = (l) => (l.state === "cancelled" ? t.account.mine.status.cancelled : l.state === "paid" ? w[l.amount < 0 ? "deductedOn" : "paidOn"].replace("{date}", formatDate(l.paid_on, t.locale, long)) : l.amount < 0 ? w.toDeduct : w[l.state === "due" ? "due" : "waiting"]);
 
   return (
     <section className="mine">
@@ -74,11 +70,13 @@ export async function AffiliatePage({ lang }) {
       <p className="mine-lead">{me.name}<br />{w.code} <bdi>{me.code}</bdi></p>
       <p className="aff-book"><Link className="btn" href={href(lang, "/appartements")}>{w.book}</Link></p>
       <dl className="aff-figures">
-        <div><dt>{w.due}</dt><dd>{sum(false)}</dd></div>
-        <div><dt>{w.paid}</dt><dd>{sum(true)}</dd></div>
-        <div><dt>{w.bookings}</dt><dd>{lines.length}</dd></div>
-        <div><dt>{w.rate}</dt><dd>{rateText(me.rate_type, me.rate_value, t.locale)}</dd></div>
+        <div><dt>{w.waiting}</dt><dd>{sum("pending")}</dd></div>
+        <div><dt>{w.due}</dt><dd>{sum("due")}</dd></div>
+        <div><dt>{w.paid}</dt><dd>{sum("paid")}</dd></div>
+        <div><dt>{w.bookings}</dt><dd>{brought}</dd></div>
+        <div><dt>{w.rate}</dt><dd>{rate(usual)}</dd></div>
       </dl>
+      <p className="aff-note">{w.howDue}</p>
 
       <section>
         <h2 className="t-heading">{w.link}</h2>
@@ -89,10 +87,10 @@ export async function AffiliatePage({ lang }) {
           <summary>{w.flats}</summary>
           <ul className="aff-lines">{apartments.map((a) => <li key={a.id}><span lang="fr">{a.name}</span>{copy(linkOf(address, me.code, `/appartements/${a.slug}`))}</li>)}</ul>
         </details>
-        {rates.length > 0 && (
+        {special.length > 0 && (
           <details>
             <summary>{w.rates}</summary>
-            <ul className="aff-lines">{rates.map((r) => <li key={r.apartment_id}><span lang="fr">{r.name}</span><strong>{rateText(r.rate_type, r.rate_value, t.locale)}</strong></li>)}</ul>
+            <ul className="aff-lines">{special.map((r) => <li key={r.id}><span lang="fr">{r.name}</span><strong>{rate(r)}</strong></li>)}</ul>
           </details>
         )}
       </section>
@@ -106,12 +104,12 @@ export async function AffiliatePage({ lang }) {
                 <li key={b.id}>
                   <div>
                     <h3 lang="fr">{b.apartment}</h3>
-                    <p>{formatRange(b.check_in, b.check_out, t.locale, { day: "numeric", month: "long", year: "numeric" })}</p>
-                    <p><bdi>{b.ref}</bdi></p>
+                    <p>{formatRange(b.check_in, b.check_out, t.locale, long)}</p>
+                    <p><bdi>{b.ref}</bdi>{b.kind === "adjustment" && <>, {w.adjusted[b.note]}</>}</p>
                     {/* The name of a guest who booked alone, by the link, is not shown */}
-                    {b.created_by === me.id && <p><bdi>{b.guest_name}</bdi>, <Link className="aff-guest" href={href(b.lang, `/reservation/${b.ref}?cle=${b.access_key}`)}>{w.guestPage}</Link></p>}
+                    {b.kind === "booking" && b.created_by === me.id && b.referrer_id === me.id && <p><bdi>{b.guest_name}</bdi>, <Link className="aff-guest" href={href(b.lang, `/reservation/${b.ref}?cle=${b.access_key}`)}>{w.guestPage}</Link></p>}
                   </div>
-                  <p><strong>{money(b.commission, t.locale)}</strong><br />{w.of.replace("{rate}", rateText(b.rate_type, b.rate_value, t.locale)).replace("{amount}", money(b.stay_amount, t.locale))}<br />{state(b)}</p>
+                  <p><strong>{centimes(earned(b), t.locale)}</strong>{b.kind === "booking" && b.state !== "cancelled" && <><br />{w.of.replace("{rate}", rate(b)).replace("{amount}", centimes(b.base, t.locale))}</>}<br />{state(b)}</p>
                 </li>
               ))}
             </ul>

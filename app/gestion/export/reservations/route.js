@@ -1,5 +1,6 @@
 import { requireUser } from "@/lib/server/auth";
-import { listBookings, rateLabel } from "@/lib/server/bookings";
+import { decimal, rateText } from "@/lib/pricing";
+import { listBookings } from "@/lib/server/bookings";
 import { csv } from "@/lib/server/csv";
 import { today } from "@/lib/dates";
 
@@ -11,7 +12,7 @@ export async function GET(request) {
     ["Référence", "État", "Appartement", "Arrivée", "Départ", "Nuits", "Voyageurs", "Client", "E-mail", "Téléphone", "Séjour (DH)", "Ménage (DH)", "Total (DH)", "Paiement", "Réglé", "Apporteur", "Taux", "Commission (DH)", "Commission payée le", "Origine", "Créée le"],
     ...rows.map((b) => [
       b.ref, b.status === "confirmed" ? "Confirmée" : "Annulée", b.apartment, b.check_in, b.check_out, b.nights, b.guests, b.guest_name, b.guest_email, b.guest_phone, b.stay_amount, b.cleaning, b.total,
-      b.payment === "cash" ? "Espèces" : "Virement", b.paid ? "Oui" : "Non", b.referrer, b.rate_type && rateLabel(b.rate_type, b.rate_value), b.commission, b.commission_paid_at?.slice(0, 10), b.source === "site" ? "Site" : "Agence", b.created_at.slice(0, 10),
+      b.payment === "cash" ? "Espèces" : "Virement", b.paid ? "Oui" : "Non", b.referrer, b.fee_type && rateText(b.fee_type, b.fee_value), decimal(b.fee), b.fee_paid_on, b.source === "site" ? "Site" : "Agence", b.created_at.slice(0, 10),
     ]),
   ]);
 }

@@ -78,7 +78,7 @@ td > .g-tag:first-child, .g-head-links .g-tag { margin: 0; }
 .g-card > h3 { margin: 32px 0 12px; }
 .g-card > h2 + *:not(.g-note) { margin-top: 14px; }
 form > .g-card + .g-card { margin-top: 20px; }
-.g-card > p + form { margin-top: 18px; }
+.g-card > p + form, .g-form + form { margin-top: 18px; }
 @media (min-width: 768px) { .g-card { padding: 28px; } }
 
 .g-form { display: grid; gap: 18px 20px; align-items: start; }
@@ -121,6 +121,9 @@ form > .g-card + .g-card { margin-top: 20px; }
 .g-table a { font-weight: 500; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
 .g-table a:hover { text-decoration-color: currentColor; }
 .g-table .is-off { color: var(--muted); }
+.g-why { display: block; max-width: 30ch; color: var(--muted); font-size: 14px; line-height: 1.4; white-space: normal; }
+.g-steps { padding-inline-start: 1.3em; list-style: decimal; }
+.g-steps + .g-note { margin-top: 14px; }
 .g-card .g-table th:first-child, .g-card .g-table td:first-child { padding-inline-start: 0; }
 .g-card .g-table + .btn { margin-top: 18px; }
 

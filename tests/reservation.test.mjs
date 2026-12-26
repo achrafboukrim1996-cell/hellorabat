@@ -1,14 +1,18 @@
-// The booking as it worked before the affiliation. These tests must keep passing, unchanged, at every step.
+// The booking as it worked before the affiliation. These tests must keep passing at every step.
+// Only the place where a commission is read has changed: "fee", in centimes.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { flats, nextWeekday, people, useTestDatabase } from "./setup.mjs";
+import { flats, nextWeekday, PASSWORD, people, useTestDatabase } from "./setup.mjs";
 
 await useTestDatabase();
 const { addDays, addMonths, today } = await import("../lib/dates.js");
 const { quote } = await import("../lib/pricing.js");
 const { cancelBooking, createBooking, getBooking } = await import("../lib/server/bookings.js");
 const { getApartment } = await import("../lib/server/apartments.js");
-const { all, get, run } = await import("../lib/server/db.js");
+const actions = await import("../app/gestion/actions.js");
+const { logIn } = await import("../lib/server/auth.js");
+const { setRate } = await import("../lib/server/commissions.js");
+const { all, get, run, tx } = await import("../lib/server/db.js");
 
 const monday = await nextWeekday(0);
 const guest = { guests: 2, name: "Client Test", phone: "0612345678", payment: "cash", source: "site" };
@@ -29,7 +33,7 @@ test("réservation sans affilié : montants, nuits bloquées, tâches, aucune co
   const { booking: b, error } = await book({ from: monday, to: addDays(monday, 3), expected: 1950 });
   assert.equal(error, undefined);
   assert.deepEqual([b.status, b.stay_amount, b.cleaning, b.total, b.nights], ["confirmed", 1800, 150, 1950, 3]);
-  assert.deepEqual([b.referrer_id, b.rate_type, b.rate_value, b.commission], [null, null, null, 0]);
+  assert.deepEqual([b.referrer_id, b.fee_type, b.fee_value, b.fee], [null, null, null, 0]);
   assert.match(b.ref, /^HR-[A-Z2-9]{6}$/);
   assert.equal((await all("SELECT night FROM nights WHERE booking_id = ?", b.id)).length, 3);
   assert.deepEqual((await all("SELECT kind FROM tasks WHERE booking_id = ? ORDER BY id", b.id)).map((t) => t.kind), ["arrival", "departure", "cleaning"]);
@@ -74,10 +78,9 @@ test("prix convenu par l’agence, ménage compris", async () => {
 test("réservation avec apporteur : la personne et sa commission sont inscrites", async () => {
   const from = addDays(monday, 42);
   const { booking: b } = await book({ from, to: addDays(from, 2), referrerId: people.carim });
-  assert.deepEqual([b.referrer_id, b.commission], [people.carim, 120], "10 % de 1 200, sans le ménage");
-  await run("UPDATE users SET rate_value = 50 WHERE id = ?", people.carim);
-  assert.equal((await getBooking(b.id)).commission, 120, "un nouveau taux ne change pas une réservation déjà faite");
-  await run("UPDATE users SET rate_value = 10 WHERE id = ?", people.carim);
+  assert.deepEqual([b.referrer_id, b.fee], [people.carim, 12000], "10 % de 1 200, sans le ménage");
+  await tx((q) => setRate(q, admin, people.carim, null, { rate_type: "percent", rate_value: 5000 }));
+  assert.equal((await getBooking(b.id)).fee, 12000, "un nouveau taux ne change pas une réservation déjà faite");
 });
 
 test("annulation : les nuits se libèrent, une seule fois", async () => {
@@ -88,4 +91,21 @@ test("annulation : les nuits se libèrent, une seule fois", async () => {
   assert.equal((await all("SELECT night FROM nights WHERE booking_id = ?", b.id)).length, 0);
   assert.ok(await cancelBooking(b.id, admin), "la deuxième annulation est refusée");
   assert.ok((await book({ from, to: addDays(from, 2) })).booking, "les dates se réservent de nouveau");
+});
+
+test("prix changés par le propriétaire : le site les suit", async () => {
+  await logIn("admin@test.local", PASSWORD);
+  const send = async (action, values) => {
+    const data = new FormData();
+    for (const [name, value] of Object.entries(values)) data.set(name, value);
+    const answer = await action(flats.sansPrix, null, data);
+    assert.ok(answer.ok, answer.error);
+  };
+  const total = async () => quote(await getApartment(flats.sansPrix), monday, addDays(monday, 2)).total;
+  await send(actions.savePrice, { price: "400" });
+  assert.equal(await total(), 800);
+  await send(actions.savePrices, { price: "500", price_weekend: "600", price_month: "9000", cleaning: "50", min_nights: "1" });
+  assert.equal(await total(), 1050);
+  await send(actions.addSeason, { name: "Fêtes", first_day: monday, last_day: monday, price: "700" });
+  assert.equal(await total(), 1250);
 });

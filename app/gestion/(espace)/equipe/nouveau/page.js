@@ -1,12 +1,15 @@
 import { createPerson } from "@/app/gestion/actions";
 import ActionForm from "@/components/gestion/ActionForm";
 import { Card, Field, Head, Rate, Save, Select } from "@/components/gestion/ui";
+import { pickRate, rateText } from "@/lib/pricing";
 import { requireUser, roles } from "@/lib/server/auth";
+import { allRates } from "@/lib/server/commissions";
 
 export const metadata = { title: "Nouvelle personne" };
 
 export default async function Page() {
   await requireUser("team");
+  const usual = pickRate(await allRates());
   return (
     <>
       <Head title="Nouvelle personne" back={{ href: "/gestion/equipe", label: "Équipe" }} />
@@ -16,8 +19,7 @@ export default async function Page() {
           <Select label="Rôle" name="role" defaultValue="commercial" options={Object.entries(roles).filter(([role]) => role !== "courtier")} />
           <Field label="E-mail" name="email" type="email" maxLength={160} hint="Sert à se connecter." required />
           <Field label="Téléphone" name="phone" type="tel" maxLength={40} />
-          <Rate value={10} />
-          <p className="g-note is-wide">La commission ne concerne que les commerciaux.</p>
+          <Rate optional hint={`Pour un commercial seulement. Vide : le taux par défaut, ${rateText(usual.rate_type, usual.rate_value)}.`} />
           <Save>Ajouter</Save>
         </ActionForm>
       </Card>

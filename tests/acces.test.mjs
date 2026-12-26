@@ -60,6 +60,7 @@ const pages = {
   [`/gestion/appartements/${flats.agdal}`]: ["admin"],
   "/gestion/commissions": ["admin", "carim"],
   [`/gestion/commissions/${people.carim}`]: ["admin"],
+  "/gestion/commissions/taux": ["admin"],
   "/gestion/affilies": ["admin"],
   "/gestion/affilies/nouveau": ["admin"],
   [`/gestion/affilies/${people.omar}`]: ["admin"],

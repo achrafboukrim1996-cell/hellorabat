@@ -64,6 +64,39 @@ test("les courtiers deviennent des affiliés, avec leur code et leurs taux", asy
   db.close();
 });
 
+test("les taux et les commissions d’avant sont copiés, sans arrondi ni oubli", async () => {
+  const { dir, db } = await filled();
+  const booking = db.prepare(`INSERT INTO bookings (ref, access_key, apartment_id, status, source, check_in, check_out, nights, guests, guest_name, stay_amount, cleaning, total, payment, referrer_id, rate_type, rate_value, commission, commission_paid_at, created_at)
+    VALUES (?, 'k', 1, ?, 'site', '2027-01-01', '2027-01-03', 2, 2, 'Client', 999, 150, 1149, 'cash', ?, 'percent', 7.15, 71, ?, '2026-04-03')`);
+  booking.run("HR-DU", "confirmed", people.carim, null);
+  booking.run("HR-MEME-JOUR", "confirmed", people.carim, "2026-06-01T18:30:00.000Z");
+  booking.run("HR-ANNULEE", "cancelled", people.carim, null);
+  booking.run("HR-ANNULEE-PAYEE", "cancelled", people.omar, "2026-06-01T10:00:00.000Z");
+  const before = content(db, ["users", "apartment_rates", "bookings"]);
+  migrate(db, dir, migrations.slice(0, 2));
+  const old = content(db, ["users", "apartment_rates", "bookings"]);
+  migrate(db, dir);
+  assert.deepEqual(content(db, ["users", "apartment_rates", "bookings"]), old, "les anciennes colonnes restent telles quelles");
+  assert.equal(before.bookings.length, old.bookings.length);
+  const rows = (sql) => db.prepare(sql).all().map((r) => Object.values(r));
+  assert.deepEqual(rows("SELECT user_id, apartment_id, rate_type, rate_value FROM commission_rates ORDER BY id"), [
+    [people.carim, null, "percent", 1000], [people.omar, null, "fixed", 20000], [people.carim, flats.agdal, "percent", 750],
+  ], "un taux de 0 n’en était pas un");
+  assert.deepEqual(rows("SELECT user_id, paid_on, method, amount, created_at FROM commission_payments ORDER BY user_id"), [
+    [people.carim, "2026-06-01", "", 22100, "2026-06-01T10:00:00.000Z"], [people.omar, "2026-06-01", "", 7100, "2026-06-01T10:00:00.000Z"],
+  ], "payées le même jour à la même personne : un seul paiement");
+  assert.deepEqual(rows("SELECT b.ref, c.user_id, c.kind, c.rate_type, c.rate_value, c.base, c.amount, c.payment_id IS NOT NULL, c.closed_at IS NOT NULL, c.note FROM commissions c JOIN bookings b ON b.id = c.booking_id ORDER BY b.id"), [
+    ["HR-UN", people.carim, "booking", "percent", 1250, 120000, 15000, 1, 0, ""],
+    ["HR-DU", people.carim, "booking", "percent", 715, 99900, 7100, 0, 0, ""],
+    ["HR-MEME-JOUR", people.carim, "booking", "percent", 715, 99900, 7100, 1, 0, ""],
+    ["HR-ANNULEE", people.carim, "booking", "percent", 715, 99900, 7100, 0, 1, "cancelled"],
+    ["HR-ANNULEE-PAYEE", people.omar, "booking", "percent", 715, 99900, 7100, 1, 1, ""],
+  ]);
+  assert.deepEqual(rows("SELECT p.id FROM commission_payments p WHERE amount <> (SELECT SUM(amount) FROM commissions WHERE payment_id = p.id)"), []);
+  assert.deepEqual(rows("PRAGMA foreign_key_check"), []);
+  db.close();
+});
+
 test("la sauvegarde faite avant contient l’ancienne base complète", async () => {
   const { dir, db } = await filled();
   const names = tables(db);
@@ -128,7 +161,7 @@ test("l’ancien code du site marche encore sur la base migrée", async () => {
 
 test("les règles des nouvelles tables tiennent", async () => {
   const { dir, db } = await filled();
-  migrate(db, dir);
+  migrate(db, dir, migrations.slice(0, 2)); // the tables, still empty
   db.exec("PRAGMA foreign_keys = ON");
   const now = "2026-12-25";
   const rate = db.prepare("INSERT INTO commission_rates (user_id, apartment_id, rate_type, rate_value, updated_at) VALUES (?, ?, ?, ?, ?)");

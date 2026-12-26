@@ -1,15 +1,17 @@
 import Link from "next/link";
 import AffiliateButtons from "@/components/gestion/AffiliateButtons";
 import { Card, Empty, Head, Tag, moment } from "@/components/gestion/ui";
+import { pickRate, rateText } from "@/lib/pricing";
 import { listAffiliates, statuses } from "@/lib/server/affiliates";
 import { requireUser } from "@/lib/server/auth";
-import { rateLabel } from "@/lib/server/bookings";
+import { allRates } from "@/lib/server/commissions";
 
 export const metadata = { title: "Affiliés" };
 
 export default async function Page() {
   await requireUser("affiliates");
-  const people = await listAffiliates();
+  const [people, rates] = await Promise.all([listAffiliates(), allRates()]);
+  const label = ({ rate_type, rate_value }) => rateText(rate_type, rate_value);
   const [waiting, others] = [people.filter((p) => p.status === "pending"), people.filter((p) => p.status !== "pending")];
   return (
     <>
@@ -39,7 +41,7 @@ export default async function Page() {
                   <td><Link href={`/gestion/affilies/${p.id}`}>{p.name}</Link></td>
                   <td><Tag tone={p.status === "active" ? "good" : "off"}>{statuses[p.status]}</Tag></td>
                   <td>{p.code}</td>
-                  <td className="is-num">{rateLabel(p.rate_type, p.rate_value)}</td>
+                  <td className="is-num">{label(pickRate(rates, p.id))}</td>
                   <td>{p.city}</td>
                   <td>{p.phone}</td>
                 </tr>

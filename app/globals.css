@@ -617,7 +617,7 @@ strong { font-weight: 600; }
 .aff-lines li > p:last-child { text-align: end; }
 .aff-lines strong { color: var(--ink); font-size: 17px; font-weight: 600; }
 .mine .contact-form { margin-top: 28px; }
-@media (min-width: 768px) { .aff-figures { grid-template-columns: repeat(4, auto); justify-content: space-between; } }
+@media (min-width: 768px) { .aff-figures { grid-template-columns: repeat(5, auto); justify-content: space-between; } }
 
 .credits { max-width: 860px; padding: 48px var(--g) 80px; }
 .credits ul { margin: 40px 0 28px; border-top: 1px solid var(--line); }

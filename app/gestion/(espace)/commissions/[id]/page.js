@@ -9,7 +9,7 @@ export const metadata = { title: "Relevé de commissions" };
 
 export default async function Page({ params }) {
   await requireUser("payouts");
-  const person = await get("SELECT id, name, role FROM users WHERE id = ? AND role IN ('commercial', 'courtier')", Number((await params).id) || 0);
+  const person = await get("SELECT id, name, role FROM users WHERE id = ? AND code IS NOT NULL AND (role IN ('commercial', 'courtier') OR id IN (SELECT user_id FROM commissions))", Number((await params).id) || 0);
   if (!person) notFound();
   return (
     <>

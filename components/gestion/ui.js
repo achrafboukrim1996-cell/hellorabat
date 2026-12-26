@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { formatDate } from "@/lib/dates";
+import { decimal } from "@/lib/pricing";
 
 export const day = (date) => formatDate(date, "fr-FR", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 export const shortDay = (date) => formatDate(date, "fr-FR", { day: "numeric", month: "short" });
@@ -38,11 +39,11 @@ export const Select = ({ label, hint, options, ...props }) => (
   <label className="g-field"><span>{label}</span><select {...props}>{options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select>{hint && <small>{hint}</small>}</label>
 );
 
-export function Rate({ type = "percent", value = "" }) {
+export function Rate({ rate, optional, hint }) {
   return (
     <>
-      <Select label="Type de commission" name="rate_type" defaultValue={type} options={[["percent", "Pourcentage du séjour"], ["fixed", "Montant fixe par réservation, en DH"]]} />
-      <Field label="Taux ou montant" name="rate_value" inputMode="decimal" defaultValue={String(value).replace(".", ",")} required />
+      <Select label="Type de commission" name="rate_type" defaultValue={rate?.rate_type} options={[["percent", "Pourcentage du séjour"], ["fixed", "Montant fixe par réservation, en DH"]]} />
+      <Field label="Taux ou montant" name="rate_value" inputMode="decimal" defaultValue={rate && decimal(rate.rate_value)} maxLength={12} required={!optional} hint={hint} />
     </>
   );
 }

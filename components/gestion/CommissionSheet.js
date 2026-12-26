@@ -1,57 +1,68 @@
 import Link from "next/link";
-import { deleteApartmentRate, pay, saveApartmentRate, saveRate } from "@/app/gestion/actions";
-import { money } from "@/lib/pricing";
-import { commissionLines, rateLabel } from "@/lib/server/bookings";
+import { pay, removeRate, saveRate } from "@/app/gestion/actions";
+import { centimes, rateText } from "@/lib/pricing";
+import { allRates, commissionLines, earned, ratesOf, sumOf } from "@/lib/server/commissions";
 import { all, get } from "@/lib/server/db";
 import { clicksOf, linkOf, publicAddress, referralDays } from "@/lib/server/referral";
+import { notes, states } from "@/lib/server/statement";
 import ActionForm from "./ActionForm";
+import ApartmentRates from "./ApartmentRates";
 import CopyButton from "./CopyButton";
-import { Card, Empty, Rate, Save, Select, Tag, day } from "./ui";
+import { Card, Empty, Rate, Save, Tag, day } from "./ui";
 
-// What one person brought and earned. Only an administrator changes rates and marks commissions as paid.
-export default async function CommissionSheet({ personId, admin }) {
-  const [person, lines, rates, apartments] = await Promise.all([
-    get("SELECT * FROM users WHERE id = ?", personId),
-    commissionLines(personId),
-    all("SELECT r.*, a.name FROM apartment_rates r JOIN apartments a ON a.id = r.apartment_id WHERE r.user_id = ? ORDER BY a.name", personId),
-    all("SELECT id, name, slug, status FROM apartments WHERE status <> 'archived' ORDER BY position, id"),
-  ]);
-  const due = lines.filter((b) => !b.commission_paid_at);
-  const paid = lines.filter((b) => b.commission_paid_at);
-  const sum = (list) => list.reduce((n, b) => n + b.commission, 0);
-  const [address, days, clicks] = await Promise.all([publicAddress(), referralDays(), clicksOf(personId)]);
-  const link = linkOf(address, person.code);
-  const linkTo = (a) => linkOf(address, person.code, `/appartements/${a.slug}`);
+const label = (r) => rateText(r.rate_type, r.rate_value);
 
-  const table = (rows, pick) => (
+function Lines({ lines, admin, pick, past }) {
+  return (
     <div className="g-table">
       <table>
-        <thead><tr>{pick && <th><span className="g-hidden">Payer</span></th>}<th>Réservation</th><th>Appartement</th><th>Séjour</th><th className="is-num">Montant</th><th className="is-num">Taux</th><th className="is-num">Commission</th>{!pick && <th>Payée le</th>}</tr></thead>
+        <thead><tr>{pick && <th><span className="g-hidden">Payer</span></th>}<th>Réservation</th><th>Appartement</th><th>Séjour</th><th className="is-num">Montant</th><th className="is-num">Taux</th><th className="is-num">Commission</th>{past && <th>État</th>}</tr></thead>
         <tbody>
-          {rows.map((b) => (
-            <tr key={b.id}>
-              {pick && <td><input type="checkbox" name="booking" value={b.id} defaultChecked aria-label={`Payer ${b.ref}`} /></td>}
-              <td>{admin ? <Link href={`/gestion/reservations/${b.id}`}>{b.ref}</Link> : b.ref}{b.status === "cancelled" && <Tag tone="off">Annulée</Tag>}</td>
-              <td>{b.apartment}</td>
-              <td>{day(b.check_in)}, {b.nights} n.</td>
-              <td className="is-num">{money(b.stay_amount)}</td>
-              <td className="is-num">{rateLabel(b.rate_type, b.rate_value)}</td>
-              <td className="is-num"><strong>{money(b.commission)}</strong></td>
-              {!pick && <td>{b.commission_paid_at ? day(b.commission_paid_at.slice(0, 10)) : "À payer"}</td>}
-            </tr>
-          ))}
+          {lines.map((l) => {
+            const extra = l.kind === "adjustment";
+            return (
+              <tr key={l.id} className={l.state === "cancelled" ? "is-off" : ""}>
+                {pick && <td>{l.amount > 0 ? <input type="checkbox" name="line" value={l.id} defaultChecked aria-label={`Payer ${l.ref}`} /> : <Tag>Déduite</Tag>}</td>}
+                <td>{admin ? <Link href={`/gestion/reservations/${l.booking_id}`}>{l.ref}</Link> : l.ref}{extra && <small className="g-why">{notes[l.note]}</small>}{pick && !extra && !l.guest_paid && <small className="g-why">Le client n’a pas encore réglé</small>}</td>
+                <td>{l.apartment}</td>
+                <td>{day(l.check_in)}, {l.nights} n.</td>
+                <td className="is-num">{!extra && centimes(l.base)}</td>
+                <td className="is-num">{!extra && label(l)}</td>
+                <td className="is-num"><strong>{centimes(earned(l))}</strong></td>
+                {past && <td>{l.state === "paid" ? `${l.amount < 0 ? "Déduite" : "Payée"}, ${day(l.paid_on)}` : l.state === "due" ? "Rien à payer" : states[l.state]}</td>}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
   );
+}
+
+// What one person brought and earned. Only an administrator changes rates and marks commissions as paid.
+export default async function CommissionSheet({ personId, admin }) {
+  const [person, lines, rates, apartments] = await Promise.all([
+    get("SELECT id, code, active FROM users WHERE id = ?", personId),
+    commissionLines(personId),
+    allRates(),
+    all("SELECT id, name, slug, status FROM apartments WHERE status <> 'archived' ORDER BY position, id"),
+  ]);
+  const [{ usual, special }, address, days, clicks] = await Promise.all([ratesOf(personId, apartments), publicAddress(), referralDays(), clicksOf(personId)]);
+  const due = lines.filter((l) => l.state === "due" && l.amount);
+  const pending = lines.filter((l) => l.state === "pending");
+  const past = lines.filter((l) => l.state === "paid" || l.state === "cancelled" || (l.state === "due" && !l.amount));
+  const owed = sumOf(lines, "due");
+  const own = rates.find((r) => r.user_id === personId && !r.apartment_id);
+  const link = linkOf(address, person.code);
+  const linkTo = (a) => linkOf(address, person.code, `/appartements/${a.slug}`);
 
   return (
     <>
       <dl className="g-figures">
-        <div><dt>À payer</dt><dd>{money(sum(due))}</dd></div>
-        <div><dt>Déjà payé</dt><dd>{money(sum(paid))}</dd></div>
-        <div><dt>Réservations</dt><dd>{lines.length}</dd></div>
-        <div><dt>Taux habituel</dt><dd>{rateLabel(person.rate_type, person.rate_value)}</dd></div>
+        <div><dt>À payer</dt><dd>{centimes(owed)}</dd></div>
+        <div><dt>En attente, séjour à venir</dt><dd>{centimes(sumOf(lines, "pending"))}</dd></div>
+        <div><dt>Déjà payé</dt><dd>{centimes(sumOf(lines, "paid"))}</dd></div>
+        <div><dt>Taux habituel</dt><dd>{label(usual)}</dd></div>
       </dl>
 
       {person.code && Boolean(person.active) && (
@@ -64,38 +75,26 @@ export default async function CommissionSheet({ personId, admin }) {
         </Card>
       )}
 
-      <Card title="À payer">
-        {due.length === 0 ? <Empty>Aucune commission à payer.</Empty> : admin ? (
-          <ActionForm action={pay.bind(null, person.id)} ask="Marquer les commissions cochées comme payées ?">
-            {table(due, true)}
+      <Card title="À payer" note={owed < 0 ? `Le total est négatif : ${centimes(-owed)} seront déduits des prochaines commissions.` : due.some((l) => l.amount < 0) ? "Les retenues sont déduites automatiquement." : "Les commissions des séjours terminés."}>
+        {due.length === 0 ? <Empty>Aucune commission à payer.</Empty> : admin && due.some((l) => l.amount > 0) ? (
+          <ActionForm action={pay.bind(null, personId)} ask="Marquer les commissions cochées comme payées ?">
+            <Lines lines={due} admin pick />
             <Save>Marquer comme payées</Save>
           </ActionForm>
-        ) : table(due)}
+        ) : <Lines lines={due} admin={admin} />}
       </Card>
-      {paid.length > 0 && <Card title="Payées">{table(paid)}</Card>}
+      {pending.length > 0 && <Card title="En attente" note="À payer une fois le séjour terminé."><Lines lines={pending} admin={admin} /></Card>}
+      {past.length > 0 && <Card title="Payées et annulées"><Lines lines={past} admin={admin} past /></Card>}
 
       {admin ? (
         <Card title="Taux" note="Un changement s’applique aux prochaines réservations. Celles déjà faites gardent leur taux. La commission se calcule sur le séjour, sans le ménage.">
-          <ActionForm action={saveRate.bind(null, person.id)} className="g-form"><Rate type={person.rate_type} value={person.rate_value} /><Save /></ActionForm>
-          <h3>Taux particuliers par appartement</h3>
-          {rates.length > 0 && (
-            <ul className="g-plain">
-              {rates.map((r) => (
-                <li key={r.apartment_id}>
-                  <span>{r.name} : <strong>{rateLabel(r.rate_type, r.rate_value)}</strong></span>
-                  <ActionForm action={deleteApartmentRate.bind(null, person.id, r.apartment_id)}><button className="g-link is-danger">Retirer</button></ActionForm>
-                </li>
-              ))}
-            </ul>
-          )}
-          <ActionForm action={saveApartmentRate.bind(null, person.id)} className="g-form" reset>
-            <Select label="Appartement" name="apartment" options={apartments.map((a) => [a.id, a.name])} />
-            <Rate />
-            <Save>Ajouter ce taux</Save>
-          </ActionForm>
+          <ActionForm action={saveRate.bind(null, personId)} className="g-form"><Rate key={own?.updated_at} rate={own} hint={own ? undefined : `Pas de taux personnel : ${label(usual)} s’applique, le taux par défaut.`} /><Save /></ActionForm>
+          {own && <ActionForm action={removeRate.bind(null, personId, null)}><button className="g-link is-danger">Retirer son taux et suivre le taux par défaut</button></ActionForm>}
+          <h3>Ses taux par appartement</h3>
+          <ApartmentRates userId={personId} rates={rates.filter((r) => r.user_id === personId)} apartments={apartments} />
         </Card>
-      ) : rates.length > 0 && (
-        <Card title="Taux particuliers"><ul className="g-plain">{rates.map((r) => <li key={r.apartment_id}>{r.name} : <strong>{rateLabel(r.rate_type, r.rate_value)}</strong></li>)}</ul></Card>
+      ) : special.length > 0 && (
+        <Card title="Taux particuliers"><ul className="g-plain">{special.map((r) => <li key={r.id}>{r.name} : <strong>{label(r)}</strong></li>)}</ul></Card>
       )}
     </>
   );

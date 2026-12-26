@@ -8,7 +8,8 @@ const { addDays } = await import("../lib/dates.js");
 const { choosePassword, confirmEmail, forgotPassword, signUp } = await import("../lib/server/accounts.js");
 const { getAffiliate, joinAffiliates, keepAffiliate, listAffiliates, readBank, saveOwnDetails, setAffiliateStatus, showBank, statusLog, waitingAffiliates } = await import("../lib/server/affiliates.js");
 const { currentAffiliate, currentClient, currentUser, logIn, logOut, requireAffiliate, requireUser } = await import("../lib/server/auth.js");
-const { commissionTotals, createBooking } = await import("../lib/server/bookings.js");
+const { createBooking } = await import("../lib/server/bookings.js");
+const { allRates, commissionTotals, ratesOf } = await import("../lib/server/commissions.js");
 const { all, get, run, tx } = await import("../lib/server/db.js");
 const { statementCsv } = await import("../lib/server/statement.js");
 
@@ -31,11 +32,12 @@ const bookFor = async (referrerId) => {
 test("les courtiers d’avant : affiliés actifs, même mot de passe, même code, même taux", async () => {
   assert.deepEqual(await logIn("omar@test.local", PASSWORD), { who: "affiliate", id: people.omar });
   const me = await requireAffiliate();
-  assert.deepEqual([me.code, me.status, me.rate_type, me.rate_value], ["OMAR333", "active", "fixed", 200]);
+  const { usual } = await ratesOf(me.id, []);
+  assert.deepEqual([me.code, me.status, usual.rate_type, usual.rate_value], ["OMAR333", "active", "fixed", 20000]);
   assert.equal(await currentUser(), null, "jamais lu comme un membre de l’équipe");
   await assert.rejects(requireUser(), /redirect \/connexion/);
   await assert.rejects(requireUser("commissions"), /redirect \/connexion/);
-  assert.equal((await bookFor(people.omar)).commission, 200);
+  assert.equal((await bookFor(people.omar)).fee, 20000);
 });
 
 test("demande : en attente, sans code, sans espace, taux à 0 %", async () => {
@@ -49,7 +51,7 @@ test("demande : en attente, sans code, sans espace, taux à 0 %", async () => {
 
   assert.deepEqual(await logIn(nadia.email, nadia.password), { who: "affiliate", id });
   const me = await currentAffiliate();
-  assert.deepEqual([me.status, me.code, me.rate_value], ["pending", null, 0]);
+  assert.deepEqual([me.status, me.code, (await ratesOf(id, [])).usual.rate_value], ["pending", null, 0]);
   await assert.rejects(requireAffiliate(), /redirect \/affilie/);
   await assert.rejects(requireAffiliate("ar"), /redirect \/ar\/affilie/);
   assert.equal(await currentUser(), null);
@@ -181,10 +183,12 @@ test("un passage par l’équipe ne perd ni la ville ni le RIB", async () => {
 
 test("ses informations : seule sa propre fiche change", async () => {
   const before = (await listAffiliates()).filter((p) => p.email !== nadia.email);
-  await saveOwnDetails(await requireAffiliate(), { phone: "0644444444", city: "Kénitra", bank: "", role: "admin", rate_value: 90, status: "active" });
+  const rates = await allRates();
+  await saveOwnDetails(await requireAffiliate(), { phone: "0644444444", city: "Kénitra", bank: "", role: "admin", rate_type: "percent", rate_value: 9000, status: "active" });
   assert.deepEqual((await listAffiliates()).filter((p) => p.email !== nadia.email), before);
-  const { role, rate_value, phone } = await get("SELECT role, rate_value, phone FROM users WHERE email = ?", nadia.email);
-  assert.deepEqual([role, rate_value, phone], ["courtier", 0, "0644444444"]);
+  const { role, phone } = await get("SELECT role, phone FROM users WHERE email = ?", nadia.email);
+  assert.deepEqual([role, phone], ["courtier", "0644444444"]);
+  assert.deepEqual(await allRates(), rates, "aucun taux ne change");
   await logOut();
   await assert.rejects(requireAffiliate("es"), /redirect \/es\/connexion/);
 });
