@@ -81,6 +81,21 @@ test("pages publiques ouvertes à tous, dans les quatre langues", async () => {
   }
 });
 
+test("rien n’envoie vers Airbnb, même un appartement sans prix qui y a une annonce", async () => {
+  const db = new DatabaseSync(path.join(dir, "hellorabat.db"), { timeout: 5000 });
+  db.prepare("UPDATE apartments SET airbnb_id = '123456789' WHERE id = ?").run(flats.sansPrix);
+  db.close();
+  for (const lang of ["", "/en", "/es", "/ar"]) {
+    for (const page of ["", "/appartements", "/appartements/test-sans-prix", "/appartements/test-agdal", "/services", "/contact"]) assert.doesNotMatch(await (await open(lang + page || "/")).text(), /airbnb/i, lang + page);
+  }
+});
+
+test("demander un prix : l’appartement, les dates et les voyageurs sont déjà écrits", async () => {
+  const html = await (await open("/contact?appartement=test-sans-prix&arrivee=2030-05-10&depart=2030-05-13&voyageurs=2")).text();
+  assert.match(html, /Test Sans Prix\n10.13 mai 2030\nVoyageurs\u00a0: 2/);
+  assert.match(html, /wa\.me\/212615770179\?text=Test%20Sans%20Prix%0A10/);
+});
+
 const files = ["/gestion/export/commissions", "/gestion/export/commissions?vue=classement", "/gestion/export/commissions?vue=journal"];
 
 test("sans connexion, la gestion est fermée", async () => {

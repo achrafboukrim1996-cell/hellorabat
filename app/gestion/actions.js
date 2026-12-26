@@ -131,17 +131,14 @@ export async function saveInfo(id, _, data) {
   const place = field("place", 1000);
   const point = place ? await readPlace(place) : null;
   if (place && !point) return fail("Position introuvable dans ce lien. Dans Google Maps sur ordinateur, faites un clic droit sur l’immeuble et copiez les deux nombres.");
-  const airbnb = field("airbnb", 500);
-  const airbnbId = /^\d{5,}$/.exec(airbnb)?.[0] ?? /rooms\/(\d{5,})/.exec(airbnb)?.[1] ?? "";
-  if (airbnb && !airbnbId) return fail("Lien Airbnb non reconnu. Il ressemble à airbnb.com/rooms/123456789.");
 
   const description = Object.fromEntries(["fr", "en", "es", "ar"].map((l) => [l, field(`description_${l}`, 4000)]));
   const picked = (key) => JSON.stringify(Object.keys(t[key]).filter((k) => data.getAll(key).includes(k)));
   await run(
     `UPDATE apartments SET name = ?, city = ?, district = ?, address = ?, lat = ?, lng = ?, capacity = ?, bedrooms = ?, beds_double = ?, beds_single = ?, beds_sofa = ?, bathrooms = ?, floor = ?,
-      check_in = ?, check_out = ?, description = ?, amenities = ?, rules = ?, airbnb_id = ? WHERE id = ?`,
+      check_in = ?, check_out = ?, description = ?, amenities = ?, rules = ? WHERE id = ?`,
     name, city, field("district", 60), field("address", 160), point?.[0] ?? null, point?.[1] ?? null,
-    ...Object.keys(numbers).map((k) => values[k]), floor, field("check_in", 20), field("check_out", 20), JSON.stringify(description), picked("amenities"), picked("rules"), airbnbId, apartment.id,
+    ...Object.keys(numbers).map((k) => values[k]), floor, field("check_in", 20), field("check_out", 20), JSON.stringify(description), picked("amenities"), picked("rules"), apartment.id,
   );
   await log(user, `Fiche de ${name} modifiée`);
   refresh();

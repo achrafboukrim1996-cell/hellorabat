@@ -59,9 +59,6 @@ function Infos({ a }) {
           </details>
         </Card>
         <Card title="Équipements et règles">{checks("Compris", "amenities")}{checks("Règles", "rules")}</Card>
-        <Card title="Annonce Airbnb" note="Facultatif. Tant que l’appartement n’a pas de prix ici, le bouton Réserver ouvre cette annonce.">
-          <div className="g-form"><Field label="Lien ou numéro de l’annonce" name="airbnb" defaultValue={a.airbnb_id} wide /></div>
-        </Card>
       </ActionForm>
       <Card title="Supprimer" note="Un appartement qui a déjà eu des réservations ou un taux de commission est archivé, pour garder vos comptes.">
         <ActionForm action={deleteApartment.bind(null, a.id)} ask={`Supprimer ${a.name} ?`}><button className="g-link is-danger">Supprimer cet appartement</button></ActionForm>
@@ -152,7 +149,7 @@ function Publish({ a }) {
         <h2>Pas encore sur le site</h2>
         <ol>{steps.map(([tab, label, done]) => <li key={tab} className={done ? "is-done" : ""}><Link href={`?onglet=${tab}`}>{label}</Link>{done && <span> : fait</span>}</li>)}</ol>
       </div>
-      <ActionForm action={setStatus.bind(null, a.id, "online")} ask={a.price || a.airbnb_id ? "" : "Sans prix, les visiteurs ne pourront pas réserver en ligne. Mettre en ligne quand même ?"}><button className="btn g-btn">Mettre en ligne</button></ActionForm>
+      <ActionForm action={setStatus.bind(null, a.id, "online")} ask={a.price ? "" : "Sans prix, les visiteurs ne pourront pas réserver en ligne. Mettre en ligne quand même ?"}><button className="btn g-btn">Mettre en ligne</button></ActionForm>
     </section>
   );
 }

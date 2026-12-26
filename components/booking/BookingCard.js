@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { airbnbUrl, labelled, plural, toQuery } from "@/lib/booking";
+import { labelled, plural, toQuery } from "@/lib/booking";
 import { formatRange } from "@/lib/dates";
 import { isFree } from "@/lib/ical";
 import { lowestPrice, money, quote } from "@/lib/pricing";
@@ -9,7 +9,7 @@ import Fields, { Modes } from "./Fields";
 import useAvailability from "./useAvailability";
 import useBooking from "./useBooking";
 
-export default function BookingCard({ lang, t, locale, rtl, closeLabel, apartment, checkout, contact }) {
+export default function BookingCard({ t, locale, rtl, closeLabel, apartment, checkout, contact }) {
   const state = useBooking(apartment.capacity);
   const [open, setOpen] = useState("");
   const { booking, departure, nights, update } = state;
@@ -28,22 +28,20 @@ export default function BookingCard({ lang, t, locale, rtl, closeLabel, apartmen
     if (stay) return <p className="card-big">{stay}</p>;
     if (long && priced) return <p className="card-big">{money(priced * booking.months, locale)}</p>;
     if (priced) return <p className="card-from">{t.from.replace("{price}", money(lowestPrice(apartment), locale))} <span>{t.perNight}</span></p>;
-    return apartment.airbnb_id ? null : <p className="card-soft">{t.onRequest}</p>;
+    return <p className="card-soft">{t.onRequest}</p>;
   };
 
   const note = () => {
     if (clash) return <strong>{t.clash}</strong>;
     if (short) return <strong>{plural(t.minimum, apartment.min_nights, locale)}</strong>;
-    if (priced) return t.payLater;
-    return apartment.airbnb_id ? t.airbnbNote : t.onRequestNote;
+    return priced ? t.payLater : t.onRequestNote;
   };
 
   const button = () => {
     if (!nights || clash) return <button type="button" className="btn" onClick={() => setOpen(booking.from && !clash ? "to" : "from")}>{long ? t.chooseArrival : t.chooseDates}</button>;
     if (short) return <button type="button" className="btn" onClick={() => setOpen(long ? "months" : "to")}>{t.chooseDates}</button>;
     if (price) return <ButtonLink href={`${checkout}?${toQuery(booking)}`}>{t.book}</ButtonLink>;
-    if (apartment.airbnb_id) return <a className="btn" href={airbnbUrl(lang, apartment.airbnb_id, booking)} target="_blank" rel="noopener noreferrer">{t.airbnb}</a>;
-    return <ButtonLink href={contact}>{t.ask}</ButtonLink>;
+    return <ButtonLink href={`${contact}&${toQuery(booking)}`}>{t.ask}</ButtonLink>;
   };
 
   return (

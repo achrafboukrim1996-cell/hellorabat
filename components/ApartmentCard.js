@@ -24,7 +24,7 @@ export default function ApartmentCard({ t, apartment: a, link, price, heading: N
         ) : a.price ? (
           <p className="flat-price"><strong>{b.from.replace("{price}", money(lowestPrice(a), t.locale))}</strong> {b.perNight}</p>
         ) : (
-          <p className="flat-price"><strong>{a.airbnb_id ? b.onAirbnb : b.onRequest}</strong></p>
+          <p className="flat-price"><strong>{b.onRequest}</strong></p>
         )}
       </div>
     </li>

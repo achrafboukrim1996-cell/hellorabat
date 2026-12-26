@@ -49,7 +49,7 @@ export default async function ApartmentPage({ lang, slug }) {
   const times = [a.check_in && words.checkIn.replace("{time}", a.check_in), a.check_out && words.checkOut.replace("{time}", a.check_out)].filter(Boolean);
   const rules = [...times, ...a.rules.map((r) => t.rules[r]).filter(Boolean)];
   const located = a.lat !== null && a.lng !== null;
-  const forCard = Object.fromEntries(["slug", "capacity", "min_nights", "price", "price_weekend", "price_month", "cleaning", "seasons", "airbnb_id"].map((k) => [k, a[k]]));
+  const forCard = Object.fromEntries(["slug", "capacity", "min_nights", "price", "price_weekend", "price_month", "cleaning", "seasons"].map((k) => [k, a[k]]));
 
   return (
     <>
@@ -77,7 +77,6 @@ export default async function ApartmentPage({ lang, slug }) {
       <div className="detail">
         <aside className="detail-book" data-booking>
           <BookingCard
-            lang={lang}
             t={t.booking}
             locale={t.locale}
             rtl={t.dir === "rtl"}
