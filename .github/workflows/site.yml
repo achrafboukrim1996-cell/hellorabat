@@ -1,0 +1,53 @@
+name: Site
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NEXT_PUBLIC_SITE_URL: https://hellorabat.ma
+      NEXT_TELEMETRY_DISABLED: 1
+      DATA_DIR: ${{ github.workspace }}/../hellorabat-data
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      # Started the way the server does it, on an empty database
+      - name: Start the site and open its main pages
+        run: |
+          NODE_ENV=production PORT=3100 node server.js > site.log 2>&1 &
+          for i in $(seq 30); do curl -sf -o /dev/null http://localhost:3100/connexion && break; sleep 1; done
+          for page in / /en /es /ar /appartements /appartements/le-secret /contact /connexion /devenir-affilie /sitemap.xml; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:3100$page")
+            echo "$page $code"
+            [ "$code" = 200 ] || { cat site.log; exit 1; }
+          done
