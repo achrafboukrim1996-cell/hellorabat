@@ -88,7 +88,7 @@ jobs:
       - name: Check that this version is online
         run: |
           id=$(tar -xzOf site.tar.gz .next/BUILD_ID)
-          for i in $(seq 18); do
+          for i in $(seq 40); do
             curl -s "https://hellorabat.ma/_next/static/$id/_buildManifest.js" | grep -q __BUILD_MANIFEST && online=yes && break
             sleep 5
           done

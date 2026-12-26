@@ -36,5 +36,9 @@ for name in $names; do
 done
 rm -rf "$root/tmp/old"
 
+# The file alone can take minutes to be noticed. The command is the one behind cPanel's Restart button.
 touch "$root/tmp/restart.txt"
+if command -v cloudlinux-selector > /dev/null; then
+  cloudlinux-selector restart --json --interpreter nodejs --app-root "$(basename "$root")" || echo "The restart command failed, the server will restart the site by itself"
+fi
 echo "New version in place"
