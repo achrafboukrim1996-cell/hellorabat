@@ -1,4 +1,4 @@
-import { arabic, sans, serif, serifArabic } from "@/lib/fonts";
+import { arabic, hero, sans } from "@/lib/fonts";
 import { getDict, languageList } from "@/lib/i18n";
 import { href } from "@/lib/routes";
 import { currentAffiliate, currentClient, currentUser } from "@/lib/server/auth";
@@ -24,7 +24,7 @@ export default async function Document({ lang, children }) {
     : client ? { href: href(lang, "/mon-compte"), label: t.nav.account }
     : { href: href(lang, "/connexion"), label: t.nav.login };
   const strip = apartments.slice(0, 8).map((a) => ({ title: a.name, photo: a.photos[0].src, href: href(lang, `/appartements/${a.slug}`) }));
-  const fonts = [sans, serif, arabic, serifArabic].map((f) => f.variable).join(" ");
+  const fonts = [sans, arabic, hero].map((f) => f.variable).join(" ");
 
   return (
     <html lang={lang} dir={t.dir} className={fonts} data-scroll-behavior="smooth" suppressHydrationWarning>

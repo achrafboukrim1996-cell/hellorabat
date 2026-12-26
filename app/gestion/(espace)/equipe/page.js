@@ -1,4 +1,5 @@
 import Link from "next/link";
+import ButtonLink from "@/components/ButtonLink";
 import { Head, Tag } from "@/components/gestion/ui";
 import { requireUser, roles } from "@/lib/server/auth";
 import { all } from "@/lib/server/db";
@@ -10,7 +11,7 @@ export default async function Page() {
   const people = await all("SELECT id, name, email, phone, role, active FROM users WHERE role <> 'courtier' ORDER BY active DESC, name");
   return (
     <>
-      <Head title="Équipe"><Link className="btn g-btn" href="/gestion/equipe/nouveau">Ajouter une personne</Link></Head>
+      <Head title="Équipe"><ButtonLink className="btn g-btn" href="/gestion/equipe/nouveau">Ajouter une personne</ButtonLink></Head>
       <div className="g-table">
         <table>
           <thead><tr><th>Nom</th><th>Rôle</th><th>E-mail</th><th>Téléphone</th></tr></thead>

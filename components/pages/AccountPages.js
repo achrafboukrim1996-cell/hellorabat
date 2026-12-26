@@ -12,11 +12,12 @@ import { currentAffiliate, currentClient, currentUser } from "@/lib/server/auth"
 import { clientBookings } from "@/lib/server/bookings";
 import { mailReady } from "@/lib/server/mail";
 import AccountForm from "../AccountForm";
+import ButtonLink from "../ButtonLink";
 import Photo from "../Photo";
 
 export const email = (t) => ({ name: "email", type: "email", label: t.account.email, autoComplete: "username", dir: "ltr", maxLength: 160, required: true });
 export const password = (label, autoComplete, name = "password") => ({ name, type: "password", label, autoComplete, dir: "ltr", maxLength: 200, required: true });
-export const common = (t, lang) => ({ errors: t.account.errors, sending: t.checkout.sending, hidden: { lang } });
+export const common = (t, lang) => ({ errors: t.account.errors, sending: t.checkout.sending, show: t.account.show, hidden: { lang } });
 
 export function Shell({ title, lead, children }) {
   return (
@@ -71,7 +72,7 @@ export async function SignUpPage({ lang }) {
 
 function Expired({ t, lang, to }) {
   const w = t.account.expired;
-  return <Shell title={w.title} lead={w.lead}><Link className="btn" href={href(lang, to)}>{to === "/connexion" ? t.account.login.button : w.again}</Link></Shell>;
+  return <Shell title={w.title} lead={w.lead}><ButtonLink href={href(lang, to)}>{to === "/connexion" ? t.account.login.button : w.again}</ButtonLink></Shell>;
 }
 
 // Opened from the e-mail. Nothing happens before the button is pressed: some mailboxes open every link by themselves.
@@ -95,7 +96,7 @@ export async function PasswordPage({ lang, secret }) {
     if (!(await readLink("password", secret))) return <Expired t={t} lang={lang} to="/mot-de-passe" />;
     return <Shell title={choose.title} lead={choose.lead}><AccountForm {...common(t, lang)} hidden={{ lang, secret }} action={savePassword} fields={[password(choose.password, "new-password")]} button={choose.button} /></Shell>;
   }
-  if (!mailReady()) return <Shell title={forgot.title} lead={forgot.closed}><Link className="btn" href={href(lang, "/contact")}>{t.contact.title}</Link></Shell>;
+  if (!mailReady()) return <Shell title={forgot.title} lead={forgot.closed}><ButtonLink href={href(lang, "/contact")}>{t.contact.title}</ButtonLink></Shell>;
   return <Shell title={forgot.title} lead={forgot.lead}><AccountForm {...common(t, lang)} action={askPassword} fields={[email(t)]} button={forgot.button} sent={forgot.sent} /></Shell>;
 }
 
@@ -114,7 +115,7 @@ export async function MyAccountPage({ lang }) {
     <section className="mine">
       <h1 className="t-title">{w.title}</h1>
       <p className="mine-lead">{client.name}<br />{w.lead.split("{email}")[0]}<bdi>{client.email}</bdi>{w.lead.split("{email}")[1]}</p>
-      {bookings.length === 0 && <div className="mine-none"><p>{w.none}</p><Link className="btn" href={href(lang, "/appartements")}>{t.catalog.all}</Link></div>}
+      {bookings.length === 0 && <div className="mine-none"><p>{w.none}</p><ButtonLink href={href(lang, "/appartements")}>{t.catalog.all}</ButtonLink></div>}
       {groups.map(([title, list]) => list.length > 0 && (
         <section key={title}>
           <h2 className="t-heading">{title}</h2>

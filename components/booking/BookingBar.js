@@ -1,7 +1,8 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { toQuery } from "@/lib/booking";
+import { Submit } from "../form";
 import Fields, { Modes } from "./Fields";
 import useBooking from "./useBooking";
 
@@ -11,6 +12,7 @@ export default function BookingBar({ t, locale, rtl, target, maxGuests, closeLab
   const onList = Boolean(children);
   const state = useBooking(maxGuests, onList);
   const [open, setOpen] = useState("");
+  const [going, startGoing] = useTransition();
   const { booking, departure, update } = state;
 
   function submit(e) {
@@ -20,7 +22,7 @@ export default function BookingBar({ t, locale, rtl, target, maxGuests, closeLab
     const query = new URLSearchParams(toQuery(booking));
     if (!booking.from) query.delete("mois");
     for (const [name, value] of new FormData(e.currentTarget)) if (value) query.set(name, value);
-    router.push(`${target}?${query}`);
+    startGoing(() => router.push(`${target}?${query}`));
   }
 
   return (
@@ -28,7 +30,7 @@ export default function BookingBar({ t, locale, rtl, target, maxGuests, closeLab
       <div className="bar-main">
         <Modes t={t} mode={booking.mode} onChange={(mode) => { setOpen(""); update({ mode }); }} />
         <Fields t={t} locale={locale} rtl={rtl} maxGuests={maxGuests} {...state} open={open} setOpen={setOpen} closeLabel={closeLabel} />
-        <button className="btn bar-btn">{t.search}</button>
+        <Submit pending={going} className="btn bar-btn">{t.search}</Submit>
       </div>
       {children}
     </form>

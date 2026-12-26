@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { moveApartment, savePrice } from "@/app/gestion/actions";
+import ButtonLink from "@/components/ButtonLink";
 import ActionForm from "@/components/gestion/ActionForm";
 import { Empty, Head, Tag } from "@/components/gestion/ui";
 import { placeOf } from "@/lib/facts";
@@ -17,7 +18,7 @@ export default async function Page() {
 
   return (
     <>
-      <Head title="Appartements"><Link className="btn g-btn" href="/gestion/appartements/nouveau">Ajouter un appartement</Link></Head>
+      <Head title="Appartements"><ButtonLink className="btn g-btn" href="/gestion/appartements/nouveau">Ajouter un appartement</ButtonLink></Head>
       {apartments.length === 0 && <Empty>Aucun appartement.</Empty>}
       <ul className="g-flats">
         {apartments.map((a, i) => (

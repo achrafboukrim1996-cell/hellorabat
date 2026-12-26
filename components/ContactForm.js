@@ -1,32 +1,29 @@
 "use client";
-import { startTransition, useActionState, useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { sendMessage } from "@/app/actions";
+import { BoxField, Submit, Trap, useForm } from "./form";
+
+const firstEmpty = (answer, form) => (answer === "missing" ? [...form.elements].find((el) => el.required && !el.value.trim())?.name : "");
 
 export default function ContactForm({ lang, t, sending, about }) {
-  const [status, run, pending] = useActionState(sendMessage, null);
-  const form = useRef(null);
+  const { answer, wrong, pending, form, props } = useForm(sendMessage, firstEmpty);
+  const sent = answer === "sent";
+  const error = (name) => (wrong === name ? { error: t[answer], errorId: "contact-error" } : null);
 
   useEffect(() => {
-    if (status === "sent") form.current.reset();
-    if (status === "missing") [...form.current.elements].find((el) => el.required && !el.value.trim())?.focus();
-  }, [status]);
-
-  function submit(e) {
-    e.preventDefault();
-    const data = new FormData(e.currentTarget);
-    if (!pending) startTransition(() => run(data));
-  }
+    if (sent) form.current.reset();
+  }, [sent, form]);
 
   return (
-    <form ref={form} className="contact-form" onSubmit={submit} noValidate>
+    <form {...props}>
       <input type="hidden" name="lang" value={lang} />
-      <input className="trap" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
-      <label><span>{t.name}</span><input name="name" autoComplete="name" maxLength={120} required /></label>
-      <label><span>{t.contact}</span><input name="contact" autoComplete="email" maxLength={160} required /></label>
-      <label className="is-full"><span>{t.message}</span><textarea name="message" rows="6" maxLength={3000} defaultValue={about} required /></label>
+      <Trap />
+      <BoxField half label={t.name} name="name" autoComplete="name" maxLength={120} required {...error("name")} />
+      <BoxField half label={t.contact} name="contact" autoComplete="email" maxLength={160} required {...error("contact")} />
+      <BoxField area label={t.message} name="message" rows="6" maxLength={3000} defaultValue={about} required {...error("message")} />
       <div className="is-full">
-        <button className="btn" aria-disabled={pending}>{pending ? sending : t.send}</button>
-        <p className={`contact-status ${status && status !== "sent" ? "is-error" : ""}`} role="status">{!pending && t[status]}</p>
+        <Submit pending={pending} sending={sending}>{t.send}</Submit>
+        <p className={answer && !sent ? "contact-status is-error" : "contact-status"} role="status">{!wrong && t[answer]}</p>
       </div>
     </form>
   );

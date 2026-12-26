@@ -1,4 +1,5 @@
 import Link from "next/link";
+import ButtonLink from "@/components/ButtonLink";
 import AutoForm from "@/components/gestion/AutoForm";
 import { Empty, Field, Head, Select, Tag } from "@/components/gestion/ui";
 import { formatDate } from "@/lib/dates";
@@ -26,7 +27,7 @@ export default async function Page({ searchParams }) {
     <>
       <Head title="Réservations">
         <a className="g-link" href={`/gestion/export/reservations?${new URLSearchParams({ etat: status, mois: month, appartement: apartment })}`}>Exporter pour Excel</a>
-        <Link className="btn g-btn" href="/gestion/reservations/nouvelle">Nouvelle réservation</Link>
+        <ButtonLink className="btn g-btn" href="/gestion/reservations/nouvelle">Nouvelle réservation</ButtonLink>
       </Head>
       <AutoForm className="g-filters">
         <Field label="Mois d’arrivée" name="mois" type="month" defaultValue={month} />

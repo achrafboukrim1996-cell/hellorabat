@@ -15,6 +15,7 @@ import { clicksOf, linkOf, publicAddress, referralDays } from "@/lib/server/refe
 import { whatsappUrl } from "@/lib/server/settings";
 import { filterLines, periodsOf, readFilter } from "@/lib/server/statement";
 import AccountForm from "../AccountForm";
+import ButtonLink from "../ButtonLink";
 import CopyButton from "../gestion/CopyButton";
 import ListFilter from "../ListFilter";
 import MonthChart from "../MonthChart";
@@ -97,7 +98,7 @@ export async function AffiliatePage({ lang, search }) {
     <section className="mine">
       <h1 className="t-title">{w.title}</h1>
       <p className="mine-lead">{me.name}<br />{w.code} <bdi>{me.code}</bdi></p>
-      <p className="aff-book"><Link className="btn" href={href(lang, "/appartements")}>{w.book}</Link></p>
+      <p className="aff-book"><ButtonLink href={href(lang, "/appartements")}>{w.book}</ButtonLink></p>
       <dl className="aff-figures">
         <div><dt>{w.waiting}</dt><dd>{sum("pending")}</dd></div>
         <div><dt>{w.due}</dt><dd>{sum("due")}</dd></div>

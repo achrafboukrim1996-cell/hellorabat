@@ -1,10 +1,10 @@
 "use client";
-import Link from "next/link";
 import { useState } from "react";
 import { airbnbUrl, labelled, plural, toQuery } from "@/lib/booking";
 import { formatRange } from "@/lib/dates";
 import { isFree } from "@/lib/ical";
 import { lowestPrice, money, quote } from "@/lib/pricing";
+import ButtonLink from "../ButtonLink";
 import Fields, { Modes } from "./Fields";
 import useAvailability from "./useAvailability";
 import useBooking from "./useBooking";
@@ -41,9 +41,9 @@ export default function BookingCard({ lang, t, locale, rtl, closeLabel, apartmen
   const button = () => {
     if (!nights || clash) return <button type="button" className="btn" onClick={() => setOpen(booking.from && !clash ? "to" : "from")}>{long ? t.chooseArrival : t.chooseDates}</button>;
     if (short) return <button type="button" className="btn" onClick={() => setOpen(long ? "months" : "to")}>{t.chooseDates}</button>;
-    if (price) return <Link className="btn" href={`${checkout}?${toQuery(booking)}`}>{t.book}</Link>;
+    if (price) return <ButtonLink href={`${checkout}?${toQuery(booking)}`}>{t.book}</ButtonLink>;
     if (apartment.airbnb_id) return <a className="btn" href={airbnbUrl(lang, apartment.airbnb_id, booking)} target="_blank" rel="noopener noreferrer">{t.airbnb}</a>;
-    return <Link className="btn" href={contact}>{t.ask}</Link>;
+    return <ButtonLink href={contact}>{t.ask}</ButtonLink>;
   };
 
   return (

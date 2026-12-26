@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { href } from "@/lib/routes";
 import { whatsappUrl } from "@/lib/server/settings";
-import { site } from "@/lib/site";
+import { maker, site } from "@/lib/site";
 import Logo from "./Logo";
 
 export default function Footer({ lang, t, links, languages, contact: { phone, email, whatsapp } }) {
@@ -35,6 +35,7 @@ export default function Footer({ lang, t, links, languages, contact: { phone, em
           ))}
         </ul>
       </div>
+      <p className="footer-by">{t.footer.madeBy} <a href={maker.url} target="_blank" rel="noopener" lang="en">{maker.name}</a></p>
     </footer>
   );
 }

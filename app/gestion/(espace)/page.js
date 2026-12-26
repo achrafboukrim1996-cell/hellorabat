@@ -1,4 +1,5 @@
 import Link from "next/link";
+import ButtonLink from "@/components/ButtonLink";
 import CommissionSheet from "@/components/gestion/CommissionSheet";
 import TaskList from "@/components/gestion/TaskList";
 import { Card, Head, Tag, monthName, shortDay } from "@/components/gestion/ui";
@@ -55,7 +56,7 @@ async function Admin({ user }) {
     <>
       <Head title={`Bonjour ${user.name.split(" ")[0]}`}>
         <Link className="g-link" href="/gestion/appartements">Changer un prix</Link>
-        <Link className="btn g-btn" href="/gestion/reservations/nouvelle">Nouvelle réservation</Link>
+        <ButtonLink className="btn g-btn" href="/gestion/reservations/nouvelle">Nouvelle réservation</ButtonLink>
       </Head>
       {warnings.length > 0 && <ul className="g-warnings">{warnings.map(([text, link]) => <li key={text}><Link href={link}>{text}</Link></li>)}</ul>}
       <dl className="g-figures">
@@ -113,7 +114,7 @@ export default async function Page() {
   }
   return (
     <>
-      <Head title={`Bonjour ${user.name.split(" ")[0]}`}><Link className="btn g-btn" href="/gestion/reservations/nouvelle">Nouvelle réservation</Link></Head>
+      <Head title={`Bonjour ${user.name.split(" ")[0]}`}><ButtonLink className="btn g-btn" href="/gestion/reservations/nouvelle">Nouvelle réservation</ButtonLink></Head>
       <CommissionSheet personId={user.id} admin={false} />
     </>
   );

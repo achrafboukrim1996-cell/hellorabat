@@ -1,4 +1,5 @@
 import Link from "next/link";
+import ButtonLink from "@/components/ButtonLink";
 import AffiliateButtons from "@/components/gestion/AffiliateButtons";
 import { Card, Empty, Head, Tag, moment } from "@/components/gestion/ui";
 import { pickRate, rateText } from "@/lib/pricing";
@@ -15,7 +16,7 @@ export default async function Page() {
   const [waiting, others] = [people.filter((p) => p.status === "pending"), people.filter((p) => p.status !== "pending")];
   return (
     <>
-      <Head title="Affiliés"><Link className="btn g-btn" href="/gestion/affilies/nouveau">Ajouter un affilié</Link></Head>
+      <Head title="Affiliés"><ButtonLink className="btn g-btn" href="/gestion/affilies/nouveau">Ajouter un affilié</ButtonLink></Head>
       {waiting.length > 0 && (
         <Card title="Demandes à valider">
           <ul className="g-plain">

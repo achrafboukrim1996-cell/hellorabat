@@ -1,8 +1,8 @@
 import Image from "next/image";
-import Link from "next/link";
 import { plural } from "@/lib/booking";
 import { photos } from "@/lib/photos";
 import { mapUrl, places, walksFrom } from "@/lib/places";
+import ButtonLink from "./ButtonLink";
 import { Plus } from "./Icons";
 import Photo from "./Photo";
 import Walks from "./Walks";
@@ -66,7 +66,7 @@ export function Closing({ title, button, link, photo, alt }) {
       <Image src={photo} alt={alt} fill placeholder="blur" sizes="max(100vw, 125vh)" />
       <div>
         <h2 className="t-poster">{title}</h2>
-        <Link href={link} className="btn btn-white">{button}</Link>
+        <ButtonLink href={link} className="btn btn-white">{button}</ButtonLink>
       </div>
     </section>
   );
