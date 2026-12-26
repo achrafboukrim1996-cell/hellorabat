@@ -1,10 +1,12 @@
 import { notFound } from "next/navigation";
+import { priceIn } from "@/lib/currency";
 import { getDict } from "@/lib/i18n";
 import { facts, placeOf } from "@/lib/facts";
 import { mapUrl } from "@/lib/places";
-import { lowestPrice, money } from "@/lib/pricing";
+import { lowestPrice } from "@/lib/pricing";
 import { href } from "@/lib/routes";
 import { inLang, publicApartment } from "@/lib/server/apartments";
+import { visitorCurrency } from "@/lib/server/currency";
 import { site, siteUrl } from "@/lib/site";
 import BookingCard from "../booking/BookingCard";
 import Gallery, { GalleryButton } from "../Gallery";
@@ -42,6 +44,7 @@ export default async function ApartmentPage({ lang, slug }) {
   if (!a) notFound();
 
   const t = getDict(lang);
+  const currency = await visitorCurrency();
   const words = t.apartment;
   const photos = a.photos.map((p) => ({ ...p, caption: inLang(p.caption, lang) }));
   const tiles = photos.slice(0, 5);
@@ -78,6 +81,7 @@ export default async function ApartmentPage({ lang, slug }) {
         <aside className="detail-book" data-booking>
           <BookingCard
             t={t.booking}
+            currency={currency}
             locale={t.locale}
             rtl={t.dir === "rtl"}
             closeLabel={t.nav.close}
@@ -121,7 +125,7 @@ export default async function ApartmentPage({ lang, slug }) {
       {photos.length > 7 && <Pair items={photos.slice(6, 8)} />}
       {located && <AreaWalks t={t} from={{ lat: a.lat, lng: a.lng }} />}
       <Gallery title={a.name} closeLabel={t.nav.close} photos={photos} />
-      <MobileBar title={a.name} text={a.price ? t.booking.from.replace("{price}", money(lowestPrice(a), t.locale)) : placeOf(a)} link="#reserver" label={t.nav.book} />
+      <MobileBar title={a.name} text={a.price ? t.booking.from.replace("{price}", () => priceIn(currency, lowestPrice(a), t.locale)) : placeOf(a)} link="#reserver" label={t.nav.book} />
     </>
   );
 }

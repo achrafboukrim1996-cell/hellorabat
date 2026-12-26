@@ -10,6 +10,7 @@ const go = (href, label) => <Link className="g-link" href={href}>{label}</Link>;
 const topics = [
   ["a", "Changer un prix", <>Ouvrez {go("/gestion/appartements", "Appartements")}, écrivez le nouveau prix sous le nom, puis OK. Le site change aussitôt.</>],
   ["a", "Mettre un autre prix le week-end, l’été ou pendant les fêtes", <>Dans {go("/gestion/appartements", "Appartements")}, choisissez « Week-end et saisons ».</>],
+  ["a", "Savoir dans quelle monnaie les visiteurs voient les prix", "En dirhams au Maroc, en euros en Europe, en dollars ailleurs. Chacun peut changer en haut du site, à côté de la langue. Vous écrivez toujours vos prix en dirhams : la conversion suit le cours du jour toute seule, et le prix exact en dirhams est affiché avant de réserver."],
   ["a", "Ajouter un appartement", <>{go("/gestion/appartements/nouveau", "Ajouter un appartement")} : son nom, ses photos, son prix, puis « Mettre en ligne ».</>],
   ["a", "Changer les photos", "Dans Appartements, choisissez « Photos ». Vous pouvez en ajouter plusieurs à la fois, même depuis un iPhone. « Mettre en couverture » choisit la première."],
   ["a", "Cacher un appartement un moment", "Ouvrez l’appartement, puis « Retirer du site ». Rien n’est perdu, « Mettre en ligne » le fait revenir."],

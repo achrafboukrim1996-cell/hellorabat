@@ -5,6 +5,7 @@ import { href } from "@/lib/routes";
 import { publicApartment } from "@/lib/server/apartments";
 import { currentAffiliate } from "@/lib/server/auth";
 import { getBookingByRef } from "@/lib/server/bookings";
+import { visitorCurrency } from "@/lib/server/currency";
 import { guestText, mailReady } from "@/lib/server/mail";
 import { fullNumber, getSettings, whatsappUrl } from "@/lib/server/settings";
 import SaveLink from "../SaveLink";
@@ -18,7 +19,7 @@ export default async function DonePage({ lang, reference, secret }) {
 
   const t = getDict(lang);
   const d = t.done;
-  const [{ whatsapp, phone, bank }, apartment] = await Promise.all([getSettings(), publicApartment(booking.slug)]);
+  const [{ whatsapp, phone, bank }, apartment, currency] = await Promise.all([getSettings(), publicApartment(booking.slug), visitorCurrency()]);
   const open = booking.status === "confirmed";
   // The affiliate who booked for this guest sees how to pass it on, instead of what is written to the guest
   const affiliate = open && (await currentAffiliate());
@@ -76,6 +77,7 @@ export default async function DonePage({ lang, reference, secret }) {
         stay={booking.stay_amount}
         cleaning={booking.cleaning}
         total={booking.total}
+        currency={currency}
         times={{ in: booking.arrival_time, out: booking.departure_time }}
       />
     </section>

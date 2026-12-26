@@ -12,7 +12,9 @@
     "demo:retirer": "node --no-warnings scripts/demo.mjs retirer"
   },
   "dependencies": {
+    "@ip-location-db/geo-whois-asn-country-mmdb": "2.3.2026061719",
     "heic-decode": "2.1.0",
+    "mmdb-lib": "3.0.5",
     "next": "15.5.31",
     "nodemailer": "11.1.0",
     "pdfkit": "0.21.0",

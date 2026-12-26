@@ -22,6 +22,10 @@ const base = `http://localhost:${port}`;
 let server;
 
 before(async () => {
+  // Known rates, so the site under test asks nobody
+  const db = new DatabaseSync(path.join(dir, "hellorabat.db"));
+  db.prepare("INSERT INTO settings VALUES ('rates', ?)").run(JSON.stringify({ EUR: 90699, USD: 97135, at: Date.now() }));
+  db.close();
   server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", port], { cwd: root, env: { ...process.env, DATA_DIR: dir, NEXT_TELEMETRY_DISABLED: "1" }, stdio: "ignore" });
   for (let i = 0; i < 80; i++) {
     if ((await fetch(base).catch(() => null))?.ok) return;
@@ -94,6 +98,26 @@ test("demander un prix : l’appartement, les dates et les voyageurs sont déjà
   const html = await (await open("/contact?appartement=test-sans-prix&arrivee=2030-05-10&depart=2030-05-13&voyageurs=2")).text();
   assert.match(html, /Test Sans Prix\n10.13 mai 2030\nVoyageurs\u00a0: 2/);
   assert.match(html, /wa\.me\/212615770179\?text=Test%20Sans%20Prix%0A10/);
+});
+
+test("prix : la monnaie du pays, puis celle que le visiteur choisit, et toujours le prix exact en dirhams avant de réserver", async () => {
+  const see = async (url, ip, cookie = "") => (await (await fetch(base + url, { headers: { "x-real-ip": ip, cookie } })).text()).replace(/<script.*?<\/script>|<!-- -->/gs, "");
+  const [morocco, france, america] = ["105.158.0.1", "90.0.0.1", "8.8.8.8"];
+  assert.match(await see("/appartements", morocco), /À partir de 600\u00a0DH/);
+  assert.match(await see("/appartements", france), /À partir de 54\u00a0€/);
+  assert.match(await see("/en/appartements", america), /From \$58/);
+  assert.match(await see("/ar/appartements", france), /54\u00a0€/);
+  assert.match(await see("/appartements", france, "hellorabat-devise=MAD"), /À partir de 600\u00a0DH/);
+  assert.match(await see("/appartements", morocco, "hellorabat-devise=USD"), /À partir de 58\u00a0\$/);
+  // The highest price is typed in the currency on screen: 60 euros keep the flat at 600 dirhams, 60 dirhams do not
+  assert.match(await see("/appartements?prix=60", france), /flat-name"><a[^>]*>Test Agdal/);
+  assert.doesNotMatch(await see("/appartements?prix=60", morocco), /flat-name"><a[^>]*>Test Agdal/);
+
+  const stay = "/reserver/test-agdal?arrivee=2030-05-13&depart=2030-05-16&voyageurs=2"; // three week nights, and the cleaning
+  const abroad = await see(stay, france);
+  assert.match(abroad, /Total\u00a0: 1\u00a0950\u00a0DH \(≈ 177\u00a0€\)/);
+  assert.match(abroad, /name="total" value="1950"/, "la réservation part en dirhams");
+  assert.doesNotMatch(await see(stay, morocco), /≈/);
 });
 
 const files = ["/gestion/export/commissions", "/gestion/export/commissions?vue=classement", "/gestion/export/commissions?vue=journal"];

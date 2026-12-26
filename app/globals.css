@@ -109,17 +109,22 @@ input[type="checkbox"]:checked { border-color: var(--ink); background: var(--ink
 .nav a[aria-current] span, .langs-btn[aria-expanded="true"] span, .header-account[aria-current] span { background-size: 100% 1.5px; }
 @media (hover: hover) { .nav a:hover span, .langs-btn:hover span, .header-account:hover span { background-size: 100% 1.5px; } }
 .langs { position: relative; }
-.langs-list { position: absolute; top: calc(100% + 8px); inset-inline-end: -14px; width: 220px; padding: 8px; border-radius: var(--round); background: #fff; color: var(--ink); box-shadow: 0 2px 8px rgb(17 17 17 / .06), 0 24px 56px -16px rgb(17 17 17 / .28); animation: pop .16s ease-out; }
-.langs-list a { transition: background-color .15s; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding-inline: 12px; font-size: 15px; }
+.langs-btn i { font-style: normal; opacity: .45; }
+.langs-list { max-height: calc(100dvh - var(--header) - 20px); overflow-y: auto; position: absolute; top: calc(100% + 8px); inset-inline-end: -14px; width: 220px; padding: 8px; border-radius: var(--round); background: #fff; color: var(--ink); box-shadow: 0 2px 8px rgb(17 17 17 / .06), 0 24px 56px -16px rgb(17 17 17 / .28); animation: pop .16s ease-out; }
+.langs-list p { padding: 10px 12px 4px; color: var(--muted); font-size: 13px; }
+.langs-list ul + p { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 14px; }
+.langs-list a, .langs-list button { transition: background-color .15s; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding-inline: 12px; font-size: 15px; text-align: start; }
+.langs-list small { margin-inline-start: 4px; color: var(--muted); font-size: inherit; font-weight: 400; }
 .langs-list a[lang="ar"] { font-family: var(--font-arabic), sans-serif; }
-.langs-list a:hover { background: var(--soft); }
-.langs-list a[aria-current] { font-weight: 600; }
+.langs-list a:hover, .langs-list button:hover { background: var(--soft); }
+.langs-list a[aria-current], .langs-list button[aria-pressed="true"] { font-weight: 600; }
 .langs-list svg { width: 16px; height: 16px; }
 .burger { margin-inline-end: -12px; }
 .header-whatsapp { display: none; }
 .header-whatsapp svg { width: 25px; height: 25px; }
 @media (hover: hover) { .header-whatsapp:hover { background: rgb(17 17 17 / .06); } }
 @media (min-width: 350px) and (max-width: 1279px) { .header.at-top .header-whatsapp { display: grid; } } /* no room on the narrowest phones */
+@media (max-width: 399px) { .header-in { gap: 8px; } .header-tools { gap: 0; } .langs-btn { padding-inline: 8px; } }
 @media (min-width: 1160px) {
   .nav { display: flex; }
   .header-tools { gap: 12px; }

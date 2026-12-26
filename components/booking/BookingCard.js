@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { labelled, plural, toQuery } from "@/lib/booking";
+import { priceIn } from "@/lib/currency";
 import { formatRange } from "@/lib/dates";
 import { isFree } from "@/lib/ical";
 import { lowestPrice, money, quote } from "@/lib/pricing";
@@ -9,7 +10,7 @@ import Fields, { Modes } from "./Fields";
 import useAvailability from "./useAvailability";
 import useBooking from "./useBooking";
 
-export default function BookingCard({ t, locale, rtl, closeLabel, apartment, checkout, contact }) {
+export default function BookingCard({ t, currency, locale, rtl, closeLabel, apartment, checkout, contact }) {
   const state = useBooking(apartment.capacity);
   const [open, setOpen] = useState("");
   const { booking, departure, nights, update } = state;
@@ -23,11 +24,13 @@ export default function BookingCard({ t, locale, rtl, closeLabel, apartment, che
   const priced = long ? apartment.price_month : apartment.price;
   const stay = nights ? plural(t.nights, nights, locale) : "";
 
+  // The amount of the whole stay, when it is known
+  const amount = price ? price.total : long && priced && !stay ? priced * booking.months : 0;
+
   const headline = () => {
-    if (price) return <p className="card-big">{money(price.total, locale)}</p>;
+    if (amount) return <p className="card-big">{priceIn(currency, amount, locale)}</p>;
     if (stay) return <p className="card-big">{stay}</p>;
-    if (long && priced) return <p className="card-big">{money(priced * booking.months, locale)}</p>;
-    if (priced) return <p className="card-from">{t.from.replace("{price}", money(lowestPrice(apartment), locale))} <span>{t.perNight}</span></p>;
+    if (priced) return <p className="card-from">{t.from.replace("{price}", () => priceIn(currency, lowestPrice(apartment), locale))} <span>{t.perNight}</span></p>;
     return <p className="card-soft">{t.onRequest}</p>;
   };
 
@@ -53,7 +56,8 @@ export default function BookingCard({ t, locale, rtl, closeLabel, apartment, che
       </div>
       <p className="card-note" aria-live="polite">
         {nights > 0 && <>{formatRange(booking.from, departure, locale, { day: "numeric", month: "long", year: "numeric" })}{price && ` (${stay})`}<br /></>}
-        {price?.cleaning > 0 && <>{labelled(t.cleaning, money(price.cleaning, locale), locale)}<br /></>}
+        {price?.cleaning > 0 && <>{labelled(t.cleaning, priceIn(currency, price.cleaning, locale), locale)}<br /></>}
+        {amount > 0 && currency?.rate > 0 && <>{labelled(t.exact, money(amount, locale), locale)}<br /></>}
         {note()}
       </p>
       <Fields t={t} locale={locale} rtl={rtl} slug={apartment.slug} maxGuests={apartment.capacity} {...state} open={open} setOpen={setOpen} closeLabel={closeLabel} />

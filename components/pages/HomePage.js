@@ -3,6 +3,7 @@ import { getDict } from "@/lib/i18n";
 import { photos } from "@/lib/photos";
 import { href } from "@/lib/routes";
 import { publicApartments } from "@/lib/server/apartments";
+import { visitorCurrency } from "@/lib/server/currency";
 import ApartmentCard from "../ApartmentCard";
 import BookingBar from "../booking/BookingBar";
 import Hero from "../Hero";
@@ -12,7 +13,7 @@ import { AreaWalks, Closing, Faq, Values } from "../Sections";
 
 export default async function HomePage({ lang }) {
   const t = getDict(lang);
-  const apartments = await publicApartments();
+  const [apartments, currency] = await Promise.all([publicApartments(), visitorCurrency()]);
   const list = href(lang, "/appartements");
   const maxGuests = Math.max(2, ...apartments.map((a) => a.capacity));
   const shown = apartments.slice(0, 6);
@@ -35,7 +36,7 @@ export default async function HomePage({ lang }) {
           </div>
           <ul className={`flats ${layout}`}>
             {shown.map((a) => (
-              <ApartmentCard key={a.id} t={t} apartment={a} link={`${list}/${a.slug}`} heading="h3" {...(layout === "is-one" && { sizes: "(min-width: 900px) 60vw, 100vw" })} />
+              <ApartmentCard key={a.id} t={t} apartment={a} currency={currency} link={`${list}/${a.slug}`} heading="h3" {...(layout === "is-one" && { sizes: "(min-width: 900px) 60vw, 100vw" })} />
             ))}
           </ul>
         </section>

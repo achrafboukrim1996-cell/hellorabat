@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { after } from "next/server";
 import { departureOf, fromQuery, plural, toQuery } from "@/lib/booking";
+import { converted, symbols } from "@/lib/currency";
 import { formatDate, nightsBetween } from "@/lib/dates";
 import { getDict } from "@/lib/i18n";
 import { quote } from "@/lib/pricing";
 import { href } from "@/lib/routes";
 import { busyApartments, publicApartments, syncIcal } from "@/lib/server/apartments";
+import { visitorCurrency } from "@/lib/server/currency";
 import ApartmentCard from "../ApartmentCard";
 import BookingBar from "../booking/BookingBar";
 
@@ -14,7 +16,7 @@ const unique = (values) => [...new Set(values.filter(Boolean))].sort((a, b) => a
 export default async function CatalogPage({ lang, search }) {
   const t = getDict(lang);
   const c = t.catalog;
-  const all = await publicApartments();
+  const [all, currency] = await Promise.all([publicApartments(), visitorCurrency()]);
   after(() => Promise.all(all.map((a) => syncIcal(a))));
 
   const text = (name) => (typeof search[name] === "string" ? search[name] : "");
@@ -34,8 +36,9 @@ export default async function CatalogPage({ lang, search }) {
       if (booking && a.capacity < booking.guests) return false;
       if (to && (busy.has(a.id) || nightsBetween(from, to) < a.min_nights)) return false;
       if (!maxPrice) return true;
-      const perNight = price ? price.stay / price.nights : a.price;
-      return perNight !== null && perNight <= maxPrice;
+      const perNight = price ? Math.round(price.stay / price.nights) : a.price;
+      // Typed in the currency the visitor sees
+      return perNight !== null && (currency?.rate ? converted(perNight, currency.rate) : perNight) <= maxPrice;
     });
 
   const list = href(lang, "/appartements");
@@ -59,7 +62,7 @@ export default async function CatalogPage({ lang, search }) {
         <div className="filters">
           {select("ville", c.city, city, cities, c.anyCity)}
           {select("quartier", c.district, district, districts, c.any)}
-          <label className="filter"><span>{c.maxPrice}</span><input type="number" name="prix" min="0" step="50" inputMode="numeric" placeholder={c.anyPrice} defaultValue={maxPrice || ""} /></label>
+          <label className="filter"><span>{c.maxPrice} ({symbols[currency?.code ?? "MAD"]})</span><input type="number" name="prix" min="0" step={currency?.rate ? 5 : 50} inputMode="numeric" placeholder={c.anyPrice} defaultValue={maxPrice || ""} /></label>
         </div>
       </BookingBar>
       <p className="catalog-count" role="status">
@@ -69,7 +72,7 @@ export default async function CatalogPage({ lang, search }) {
       </p>
       {found.length ? (
         <ul className="flats">
-          {found.map(({ a, price }) => <ApartmentCard key={a.id} t={t} apartment={a} price={price} link={`${list}/${a.slug}${to ? `?${toQuery(booking)}` : ""}`} />)}
+          {found.map(({ a, price }) => <ApartmentCard key={a.id} t={t} apartment={a} price={price} currency={currency} link={`${list}/${a.slug}${to ? `?${toQuery(booking)}` : ""}`} />)}
         </ul>
       ) : (
         <div className="catalog-none"><p className="t-heading">{c.none}</p><p>{c.noneText}</p></div>

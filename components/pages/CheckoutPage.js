@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { departureOf, fromQuery, labelled, toQuery } from "@/lib/booking";
+import { priceIn } from "@/lib/currency";
 import { nightsBetween } from "@/lib/dates";
 import { getDict } from "@/lib/i18n";
 import { money, quote } from "@/lib/pricing";
 import { href } from "@/lib/routes";
 import { publicApartment, syncIcal, takenNights } from "@/lib/server/apartments";
 import { currentAffiliate } from "@/lib/server/auth";
+import { visitorCurrency } from "@/lib/server/currency";
 import CheckoutForm from "../CheckoutForm";
 import StaySummary from "../StaySummary";
 
@@ -27,6 +29,8 @@ export default async function CheckoutPage({ lang, slug, search }) {
   await syncIcal(apartment);
   const forGuest = (await currentAffiliate())?.status === "active";
   const words = forGuest ? { ...t.checkout, errors: { ...t.checkout.errors, name: t.affiliate.guestName } } : t.checkout;
+  const currency = await visitorCurrency();
+  const about = currency?.rate ? ` (≈ ${priceIn(currency, price.total, t.locale)})` : "";
   const taken = (await takenNights(apartment.id, from, to)).length > 0;
 
   return (
@@ -35,9 +39,9 @@ export default async function CheckoutPage({ lang, slug, search }) {
         <h1 className="t-title">{forGuest ? t.affiliate.book : t.checkout.title}</h1>
         {forGuest && <p className="checkout-for">{t.affiliate.bookNote}</p>}
         {taken && <p className="checkout-taken" role="alert">{t.checkout.errors.taken}</p>}
-        <CheckoutForm t={words} forGuest={forGuest} disabled={taken} total={labelled(t.booking.total, money(price.total, t.locale), t.locale)} note={t.booking.payLater} hidden={{ slug, lang, from, to, months, guests: booking.guests, total: price.total, ...(forGuest && { agent: 1 }) }} />
+        <CheckoutForm t={words} forGuest={forGuest} disabled={taken} total={`${labelled(t.booking.total, money(price.total, t.locale), t.locale)}${about}`} note={t.booking.payLater} hidden={{ slug, lang, from, to, months, guests: booking.guests, total: price.total, ...(forGuest && { agent: 1 }) }} />
       </div>
-      <StaySummary t={t} apartment={apartment} from={from} to={to} guests={booking.guests} {...price} times={{ in: apartment.check_in, out: apartment.check_out }}>
+      <StaySummary t={t} apartment={apartment} from={from} to={to} guests={booking.guests} {...price} currency={currency} times={{ in: apartment.check_in, out: apartment.check_out }}>
         <p className="summary-note">{t.booking.payLater}</p>
         <Link className="link" href={`${page}?${toQuery(booking)}#reserver`}>{t.checkout.change}</Link>
       </StaySummary>
