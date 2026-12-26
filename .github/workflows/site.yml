@@ -1,3 +1,5 @@
+# Every push on main: build, tests, then the new version goes to the server.
+# Nothing is sent while the variable SERVER_HOST is empty (Settings, Secrets and variables, Actions).
 name: Site
 
 on:
@@ -9,45 +11,81 @@ on:
 permissions:
   contents: read
 
+# On main, a version being installed is never interrupted
 concurrency:
   group: site-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  tests:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci --no-audit --no-fund
-      - run: npm test
-
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       NEXT_PUBLIC_SITE_URL: https://hellorabat.ma
       NEXT_TELEMETRY_DISABLED: 1
-      DATA_DIR: ${{ github.workspace }}/../hellorabat-data
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run build
-      # Started the way the server does it, on an empty database
-      - name: Start the site and open its main pages
+        env:
+          DATA_DIR: ${{ runner.temp }}/build-data
+      # After the build: some tests open the built site
+      - run: npm test
+      - name: Pack what the server needs
+        run: tar -czf site.tar.gz --exclude=.next/cache .next app components lib public scripts jsconfig.json next.config.mjs package.json package-lock.json server.js
+      - name: Install the package as on the server, start it and open its main pages
         run: |
-          NODE_ENV=production PORT=3100 node server.js > site.log 2>&1 &
+          bash scripts/serveur.sh site.tar.gz "$RUNNER_TEMP/hellorabat"
+          bash scripts/serveur.sh site.tar.gz "$RUNNER_TEMP/hellorabat"
+          cd "$RUNNER_TEMP/hellorabat"
+          NODE_ENV=production PORT=3100 DATA_DIR="$RUNNER_TEMP/hellorabat-data" node server.js > "$RUNNER_TEMP/site.log" 2>&1 &
           for i in $(seq 30); do curl -sf -o /dev/null http://localhost:3100/connexion && break; sleep 1; done
           for page in / /en /es /ar /appartements /appartements/le-secret /contact /connexion /devenir-affilie /sitemap.xml; do
             code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:3100$page")
             echo "$page $code"
-            [ "$code" = 200 ] || { cat site.log; exit 1; }
+            [ "$code" = 200 ] || { cat "$RUNNER_TEMP/site.log"; exit 1; }
           done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: site
+          path: |
+            site.tar.gz
+            scripts/serveur.sh
+          retention-days: 7
+
+  server:
+    if: github.ref == 'refs/heads/main' && vars.SERVER_HOST != ''
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      HOST: ${{ vars.SERVER_HOST }}
+      PORT: ${{ vars.SERVER_PORT || '22' }}
+      ACCOUNT: ${{ vars.SERVER_USER }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: site
+      - name: Prepare the key
+        env:
+          KEY: ${{ secrets.SERVER_KEY }}
+          KNOWN_HOSTS: ${{ vars.SERVER_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/server && chmod 600 ~/.ssh/server
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Send the new version and restart the site
+        run: |
+          options="-i $HOME/.ssh/server -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20"
+          ssh $options -p "$PORT" "$ACCOUNT@$HOST" 'mkdir -p ~/envoi'
+          scp $options -P "$PORT" site.tar.gz scripts/serveur.sh "$ACCOUNT@$HOST:envoi/"
+          ssh $options -p "$PORT" "$ACCOUNT@$HOST" 'bash ~/envoi/serveur.sh ~/envoi/site.tar.gz ~/hellorabat && rm -rf ~/envoi'
+      - name: Check that the site answers
+        run: |
+          for i in $(seq 12); do curl -sf -o /dev/null https://hellorabat.ma/connexion && exit 0; sleep 5; done
+          echo "The new version is on the server, but https://hellorabat.ma does not answer"
+          exit 1
