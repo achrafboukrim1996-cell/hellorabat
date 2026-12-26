@@ -1,7 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
-  serverExternalPackages: ["nodemailer", "heic-decode"],
+  serverExternalPackages: ["nodemailer", "heic-decode", "pdfkit"],
   images: {
     qualities: [75],
     deviceSizes: [420, 640, 828, 1080, 1280, 1600, 1920, 2560],

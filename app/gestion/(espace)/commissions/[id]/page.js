@@ -15,6 +15,7 @@ export default async function Page({ params }) {
     <>
       <Head title={person.name} back={{ href: "/gestion/commissions", label: "Commissions" }}>
         <Link className="g-link" href={`/gestion/${person.role === "courtier" ? "affilies" : "equipe"}/${person.id}`}>Sa fiche</Link>
+        <a className="g-link" href={`/gestion/export/commissions/${person.id}?format=pdf`}>Relevé PDF</a>
         <a className="g-link" href={`/gestion/export/commissions/${person.id}`}>Exporter pour Excel</a>
       </Head>
       <CommissionSheet personId={person.id} admin />

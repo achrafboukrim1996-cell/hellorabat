@@ -107,9 +107,18 @@ test("un affilié actif : son espace et son relevé, rien de la gestion", async 
   }
   const statement = await open("/affilie/releve", cookie);
   assert.match(await statement.text(), /Omar Courtier/);
-  for (const page of ["/gestion/export/reservations", `/gestion/export/commissions/${people.omar}`, `/gestion/export/commissions/${people.carim}`]) assert.ok(await refused(await open(page, cookie)), page);
+  const pdf = await open(`/affilie/releve?format=pdf&id=${people.carim}`, cookie);
+  assert.equal(pdf.headers.get("content-type"), "application/pdf");
+  assert.match(pdf.headers.get("content-disposition"), /omar-courtier/, "toujours le sien");
+  for (const page of ["/gestion/export/reservations", `/gestion/export/commissions/${people.omar}`, `/gestion/export/commissions/${people.omar}?format=pdf`, `/gestion/export/commissions/${people.carim}`]) assert.ok(await refused(await open(page, cookie)), page);
   const upload = await fetch(`${base}/api/gestion/photos?appartement=${flats.agdal}`, { method: "POST", body: "x", headers: { cookie, origin: base } });
   assert.equal(upload.status, 403);
+});
+
+test("relevés de la gestion : le propriétaire ouvre tout, un commercial seulement le sien", async () => {
+  const file = async (who, id) => (await open(`/gestion/export/commissions/${id}?format=pdf`, session(people[who]))).status;
+  assert.deepEqual([await file("admin", people.omar), await file("admin", people.carim), await file("carim", people.carim)], [200, 200, 200]);
+  assert.deepEqual([await file("carim", people.omar), await file("admin", people.aya), await file("admin", 999)], [403, 404, 404]);
 });
 
 test("en attente, refusé ou suspendu : un message, aucun tableau de bord", async () => {
@@ -120,7 +129,7 @@ test("en attente, refusé ou suspendu : un message, aucun tableau de bord", asyn
     const html = await (await open("/affilie", cookie)).text();
     assert.ok(html.includes(message), status);
     for (const secret of ["OMAR333", "Vos informations", "Votre taux", "/r/"]) assert.ok(!html.includes(secret), `${status} : ${secret}`);
-    assert.equal((await open("/affilie/releve", cookie)).headers.get("location"), "/affilie", status);
+    for (const file of ["/affilie/releve", "/affilie/releve?format=pdf"]) assert.equal((await open(file, cookie)).headers.get("location"), "/affilie", status);
     assert.ok(await refused(await open("/gestion", cookie)), status);
     assert.equal((await open("/r/omar333")).headers.get("set-cookie"), null, "son lien ne compte plus");
   }
@@ -129,7 +138,7 @@ test("en attente, refusé ou suspendu : un message, aucun tableau de bord", asyn
 
 test("l’espace affilié est fermé aux autres", async () => {
   for (const [who, cookie] of [["personne", ""], ["un client", guest()], ["le propriétaire", session(people.admin)], ["un commercial", session(people.carim)]]) {
-    for (const page of ["/affilie", "/ar/affilie", "/affilie/releve"]) assert.ok(await refused(await open(page, cookie)), `${who} ${page}`);
+    for (const page of ["/affilie", "/ar/affilie", "/affilie/releve", "/affilie/releve?format=pdf"]) assert.ok(await refused(await open(page, cookie)), `${who} ${page}`);
   }
 });
 

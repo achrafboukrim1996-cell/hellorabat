@@ -11,7 +11,7 @@ const { logIn, logOut } = await import("../lib/server/auth.js");
 const { attributionLog, cancelBooking, changeBooking, createBooking, getBooking, setReferrer } = await import("../lib/server/bookings.js");
 const { allRates, bookingLines, commissionLines, commissionTotals, dueToAll, payCommissions, ratesOf, setRate } = await import("../lib/server/commissions.js");
 const { all, get, run, tx } = await import("../lib/server/db.js");
-const { statementCsv } = await import("../lib/server/statement.js");
+const { statement } = await import("../lib/server/statement.js");
 
 const admin = { id: people.admin, name: "Admin Test", role: "admin" };
 const percent = (n) => ({ rate_type: "percent", rate_value: n });
@@ -380,7 +380,7 @@ test("relevé : ses lignes seulement, sommes exactes", async () => {
   const gone = await book(people.carim);
   await cancelBooking(gone.id, admin);
   const other = await book(people.omar);
-  const text = await (await statementCsv({ id: people.carim, name: "Carim Commercial" })).text();
+  const text = await (await statement({ id: people.carim, name: "Carim Commercial", code: "CARIM222" })).text();
   assert.ok(text.includes(waiting.ref) && !text.includes(other.ref));
   assert.match(text, /;1200;12,55.%;150,60;À payer;/);
   assert.match(text, new RegExp(`${gone.ref};.*;0;Annulée;`));

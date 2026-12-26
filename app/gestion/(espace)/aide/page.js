@@ -24,6 +24,8 @@ const topics = [
   ["a", "Changer la durée des liens", <>Dans {go("/gestion/reglages", "Réglages")}, « Liens des affiliés ».</>],
   ["a", "Régler les taux de commission", <>Dans {go("/gestion/commissions/taux", "Taux de commission")} : un taux par défaut, puis un autre pour un appartement si besoin. Le taux d’une seule personne se règle en ouvrant son nom dans {go("/gestion/commissions", "Commissions")}.</>],
   ["a", "Payer un affilié ou un commercial", <>Dans {go("/gestion/commissions", "Commissions")}, ouvrez son nom, cochez les commissions payées, puis « Marquer comme payées ». Une commission est à payer quand le séjour est terminé.</>],
+  ["a", "Envoyer son relevé à un affilié ou à un commercial", <>Dans {go("/gestion/commissions", "Commissions")}, ouvrez son nom, puis « Relevé PDF ». Un affilié peut aussi le télécharger dans son espace.</>],
+  ["c", "Télécharger son relevé de commissions", <>Dans {go("/gestion/commissions", "Commissions")}, choisissez « Relevé PDF ».</>],
   ["a", "Changer les dates ou le prix d’une réservation", <>Dans {go("/gestion/reservations", "Réservations")}, ouvrez la réservation. Le prix du site s’affiche pour les nouvelles dates, vous pouvez en écrire un autre. La commission suit toute seule.</>],
   ["a", "Annuler une réservation dont la commission est déjà payée", "Annulez-la normalement. La somme est déduite toute seule de la prochaine commission de cette personne."],
   ["c", "Gagner une commission", "Envoyez votre lien, affiché sur la page d’accueil. Quand un visiteur l’ouvre puis réserve, la réservation vous est comptée automatiquement. La durée est écrite au-dessus du lien."],

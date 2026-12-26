@@ -9,11 +9,15 @@ import { href } from "@/lib/routes";
 import { showBank } from "@/lib/server/affiliates";
 import { publicApartments } from "@/lib/server/apartments";
 import { currentAffiliate } from "@/lib/server/auth";
-import { commissionLines, earned, ratesOf, sumOf } from "@/lib/server/commissions";
+import { broughtIn, byMonth, commissionLines, earned, earnedIn, paymentsTo, ratesOf, sumOf } from "@/lib/server/commissions";
 import { mailReady } from "@/lib/server/mail";
 import { clicksOf, linkOf, publicAddress, referralDays } from "@/lib/server/referral";
+import { whatsappUrl } from "@/lib/server/settings";
+import { filterLines, readFilter } from "@/lib/server/statement";
 import AccountForm from "../AccountForm";
 import CopyButton from "../gestion/CopyButton";
+import ListFilter from "../ListFilter";
+import MonthChart from "../MonthChart";
 import { common, email, password, Shell, skipIfLoggedIn } from "./AccountPages";
 
 const phone = (w, defaultValue) => ({ name: "phone", type: "tel", label: w.phone, autoComplete: "tel", dir: "ltr", maxLength: 40, required: true, defaultValue });
@@ -35,9 +39,11 @@ export async function JoinPage({ lang }) {
   );
 }
 
+const FIRST = 20; // bookings shown before "show all"
+
 const Leave = ({ t, lang }) => <form action={leave}><input type="hidden" name="lang" value={lang} /><button className="link">{t.account.mine.logout}</button></form>;
 
-export async function AffiliatePage({ lang }) {
+export async function AffiliatePage({ lang, search }) {
   const me = await currentAffiliate();
   if (!me) redirect(href(lang, "/connexion"));
   const t = getDict(lang);
@@ -55,14 +61,40 @@ export async function AffiliatePage({ lang }) {
     );
   }
 
-  const [lines, apartments, address, days, clicks] = await Promise.all([commissionLines(me.id), publicApartments(), publicAddress(), referralDays(), clicksOf(me.id)]);
+  const [lines, payments, apartments, address, days, clicks] = await Promise.all([commissionLines(me.id), paymentsTo(me.id), publicApartments(), publicAddress(), referralDays(), clicksOf(me.id)]);
   const { usual, special } = await ratesOf(me.id, apartments);
   const sum = (state) => centimes(sumOf(lines, state), t.locale);
   const rate = (r) => rateText(r.rate_type, r.rate_value, t.locale);
-  const brought = new Set(lines.filter((l) => l.booking_status === "confirmed" && l.referrer_id === me.id).map((l) => l.booking_id)).size;
-  const copy = (text) => <span className="aff-copy"><code dir="ltr">{text}</code><CopyButton className="link" text={text} label={w.copy} copied={w.copied} /></span>;
+  const brought = broughtIn(lines, me.id);
+  const months = byMonth(lines, me.id);
+  const share = (link, message, look) => (
+    <span className="aff-copy">
+      <code dir="ltr">{link}</code>
+      <CopyButton className={look} text={link} label={w.copy} copied={w.copied} />
+      <a className={look} href={whatsappUrl("", `${message}\n${link}`)} target="_blank" rel="noopener noreferrer">{w.share}</a>
+    </span>
+  );
   const long = { day: "numeric", month: "long", year: "numeric" };
   const state = (l) => (l.state === "cancelled" ? t.account.mine.status.cancelled : l.state === "paid" ? w[l.amount < 0 ? "deductedOn" : "paidOn"].replace("{date}", formatDate(l.paid_on, t.locale, long)) : l.amount < 0 ? w.toDeduct : w[l.state === "due" ? "due" : "waiting"]);
+
+  // The list, its filters and the files always show the same bookings
+  const flats = new Map(lines.map((l) => [l.apartment_id, l.apartment]));
+  const asked = readFilter(search);
+  const filter = { ...asked, apartment: flats.has(asked.apartment) ? asked.apartment : 0 };
+  const chosen = Object.entries({ periode: filter.period, etat: filter.state, appartement: filter.apartment }).filter(([, value]) => value);
+  const page = href(lang, "/affilie");
+  const to = (path, more) => `${path}?${new URLSearchParams([...chosen, ...more])}`;
+  const found = filterLines(lines, filter);
+  const listed = search.tout ? found : found.slice(0, FIRST);
+
+  // The years and months that have a stay, the latest first, each year before its months
+  const dates = [...lines.map((l) => l.check_out.slice(0, 7)), filter.period].filter(Boolean);
+  const periods = [...new Set(dates.flatMap((d) => [d.slice(0, 4), d]))].sort((a, b) => (a.length < 7 ? `${a}-99` : a) < (b.length < 7 ? `${b}-99` : b) ? 1 : -1);
+  const lists = [
+    ["periode", w.filter.period, filter.period, [["", w.filter.always], ...periods.map((p) => [p, p.length < 7 ? p : formatDate(`${p}-01`, t.locale, { month: "long", year: "numeric" })])]],
+    ["etat", w.filter.state, filter.state, [["", t.catalog.any], ["pending", w.waiting], ["due", w.due], ["paid", w.paid], ["cancelled", t.account.mine.status.cancelled]]],
+    ["appartement", w.filter.flat, filter.apartment || "", [["", t.catalog.any], ...[...flats].sort((a, b) => a[1].localeCompare(b[1], "fr"))]],
+  ];
 
   return (
     <section className="mine">
@@ -73,7 +105,8 @@ export async function AffiliatePage({ lang }) {
         <div><dt>{w.waiting}</dt><dd>{sum("pending")}</dd></div>
         <div><dt>{w.due}</dt><dd>{sum("due")}</dd></div>
         <div><dt>{w.paid}</dt><dd>{sum("paid")}</dd></div>
-        <div><dt>{w.bookings}</dt><dd>{brought}</dd></div>
+        <div><dt>{w.bookings}</dt><dd>{brought.count}</dd></div>
+        <div><dt>{w.turnover}</dt><dd>{centimes(brought.turnover, t.locale)}</dd></div>
         <div><dt>{w.rate}</dt><dd>{rate(usual)}</dd></div>
       </dl>
       <p className="aff-note">{w.howDue}</p>
@@ -81,11 +114,11 @@ export async function AffiliatePage({ lang }) {
       <section>
         <h2 className="t-heading">{w.link}</h2>
         <p className="aff-note">{w.linkNote.replace("{days}", plural(w.days, days, t.locale))}</p>
-        <div className="aff-copy">{copy(linkOf(address, me.code))}</div>
+        {share(linkOf(address, me.code), w.message, "btn btn-small")}
         <p className="aff-note">{labelled(w.clicks, new Intl.NumberFormat(t.locale).format(clicks), t.locale)}</p>
         <details>
           <summary>{w.flats}</summary>
-          <ul className="aff-lines">{apartments.map((a) => <li key={a.id}><span lang="fr">{a.name}</span>{copy(linkOf(address, me.code, `/appartements/${a.slug}`))}</li>)}</ul>
+          <ul className="aff-lines">{apartments.map((a) => <li key={a.id}><span lang="fr">{a.name}</span>{share(linkOf(address, me.code, `/appartements/${a.slug}`), w.flatMessage.replace("{name}", () => a.name), "link")}</li>)}</ul>
         </details>
         {special.length > 0 && (
           <details>
@@ -95,12 +128,26 @@ export async function AffiliatePage({ lang }) {
         )}
       </section>
 
-      <section>
+      {months.some((m) => m.done || m.pending) && (
+        <section>
+          <h2 className="t-heading">{w.months.title}</h2>
+          <p className="aff-note">{w.months.note}</p>
+          <MonthChart months={months} t={t} chosen={filter.period} link={(month) => `${page}?periode=${month}#reservations`} />
+        </section>
+      )}
+
+      <section id="reservations">
         <h2 className="t-heading">{w.bookings}</h2>
         {lines.length === 0 ? <p className="aff-note">{t.account.mine.none}</p> : (
           <>
-            <ul className="aff-lines">
-              {lines.map((b) => (
+            <ListFilter action={page} lists={lists} button={t.catalog.apply} />
+            <p className="aff-count" role="status">
+              <strong>{found.length ? plural(w.count, new Set(found.map((l) => l.booking_id)).size, t.locale) : w.filter.none}</strong>
+              {found.length > 0 && <span>{labelled(w.months.commissions, centimes(earnedIn(found), t.locale), t.locale)}</span>}
+              {chosen.length > 0 && <Link className="link" href={page} scroll={false}>{t.catalog.reset}</Link>}
+            </p>
+            <ul className="aff-lines is-rows">
+              {listed.map((b) => (
                 <li key={b.id}>
                   <div>
                     <h3 lang="fr">{b.apartment}</h3>
@@ -113,8 +160,29 @@ export async function AffiliatePage({ lang }) {
                 </li>
               ))}
             </ul>
-            <p className="account-links"><a className="link" href="/affilie/releve">{w.export}</a></p>
+            <p className="account-links">
+              {listed.length < found.length && <Link className="link" href={to(page, [["tout", 1]])} scroll={false}>{w.showAll}</Link>}
+              <a className="link" href={to("/affilie/releve", [["format", "pdf"]])}>{w.pdf}</a>
+              <a className="link" href={to("/affilie/releve", [])}>{w.export}</a>
+            </p>
           </>
+        )}
+      </section>
+
+      <section>
+        <h2 className="t-heading">{w.payments}</h2>
+        {payments.length === 0 ? <p className="aff-note">{w.noPayment}</p> : (
+          <ul className="aff-lines is-rows">
+            {payments.map((p) => (
+              <li key={p.id}>
+                <div>
+                  <h3>{formatDate(p.paid_on, t.locale, long)}</h3>
+                  <p>{lines.filter((l) => l.payment_id === p.id).map((l, i) => <span key={l.id}>{i > 0 && ", "}<bdi>{l.ref}</bdi></span>)}</p>
+                </div>
+                <p><strong>{centimes(p.amount, t.locale)}</strong></p>
+              </li>
+            ))}
+          </ul>
         )}
       </section>
 

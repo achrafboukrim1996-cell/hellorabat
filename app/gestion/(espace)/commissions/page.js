@@ -12,7 +12,10 @@ export default async function Page() {
   if (!can(user, "payouts")) {
     return (
       <>
-        <Head title="Mes commissions"><a className="g-link" href={`/gestion/export/commissions/${user.id}`}>Exporter pour Excel</a></Head>
+        <Head title="Mes commissions">
+          <a className="g-link" href={`/gestion/export/commissions/${user.id}?format=pdf`}>Relevé PDF</a>
+          <a className="g-link" href={`/gestion/export/commissions/${user.id}`}>Exporter pour Excel</a>
+        </Head>
         <CommissionSheet personId={user.id} admin={false} />
       </>
     );

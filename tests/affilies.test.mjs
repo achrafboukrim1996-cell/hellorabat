@@ -11,7 +11,7 @@ const { currentAffiliate, currentClient, currentUser, logIn, logOut, requireAffi
 const { createBooking } = await import("../lib/server/bookings.js");
 const { allRates, commissionTotals, ratesOf } = await import("../lib/server/commissions.js");
 const { all, get, run, tx } = await import("../lib/server/db.js");
-const { statementCsv } = await import("../lib/server/statement.js");
+const { statement } = await import("../lib/server/statement.js");
 
 const admin = { id: people.admin, name: "Admin Test" };
 const RIB = "111222333344445555666677";
@@ -165,7 +165,7 @@ test("RIB : vérifié, lisible, jamais dans un journal ni un relevé", async () 
   const me = await requireAffiliate();
   await saveOwnDetails(me, { phone: "0633333333", city: "Témara", bank: "999222333344445555666677" });
   assert.equal((await requireAffiliate()).bank, "999222333344445555666677");
-  const written = JSON.stringify([await all("SELECT * FROM history"), await all("SELECT * FROM affiliation_log"), await (await statementCsv(me)).text()]);
+  const written = JSON.stringify([await all("SELECT * FROM history"), await all("SELECT * FROM affiliation_log"), await (await statement(me)).text()]);
   assert.match(written, /RIB modifié/);
   assert.doesNotMatch(written, /\d{24}/);
 });
