@@ -3,9 +3,10 @@ import { notFound } from "next/navigation";
 import { getDict } from "@/lib/i18n";
 import { href } from "@/lib/routes";
 import { publicApartment } from "@/lib/server/apartments";
+import { currentAffiliate } from "@/lib/server/auth";
 import { getBookingByRef } from "@/lib/server/bookings";
-import { mailReady } from "@/lib/server/mail";
-import { getSettings, whatsappUrl } from "@/lib/server/settings";
+import { guestText, mailReady } from "@/lib/server/mail";
+import { fullNumber, getSettings, whatsappUrl } from "@/lib/server/settings";
 import SaveLink from "../SaveLink";
 import ScrollTop from "../ScrollTop";
 import StaySummary from "../StaySummary";
@@ -19,6 +20,10 @@ export default async function DonePage({ lang, reference, secret }) {
   const d = t.done;
   const [{ whatsapp, phone, bank }, apartment] = await Promise.all([getSettings(), publicApartment(booking.slug)]);
   const open = booking.status === "confirmed";
+  // The affiliate who booked for this guest sees how to pass it on, instead of what is written to the guest
+  const affiliate = open && (await currentAffiliate());
+  const forGuest = affiliate?.status === "active" && affiliate.id === booking.created_by;
+  const mobile = fullNumber(booking.guest_phone);
 
   return (
     <section className="checkout">
@@ -26,7 +31,17 @@ export default async function DonePage({ lang, reference, secret }) {
       <div>
         <h1 className="t-title">{open ? d.title : d.cancelled}</h1>
         <p className="done-ref">{d.ref} <strong dir="ltr">{booking.ref}</strong></p>
-        {open && (
+        {forGuest && (
+          <>
+            <div className="prose"><p>{t.affiliate.passOn.replace("{name}", booking.guest_name)}</p></div>
+            <p className="done-next">
+              {mobile.replace(/\D/g, "").length > 9 && <a className="btn" href={whatsappUrl(mobile, await guestText(booking))} target="_blank" rel="noopener noreferrer">{t.affiliate.send}</a>}
+              <SaveLink className="link" label={t.affiliate.guestLink} done={d.saved} title={`${d.title}, ${booking.apartment}`} />
+              <Link className="link" href={href(lang, "/affilie")}>{t.affiliate.title}</Link>
+            </p>
+          </>
+        )}
+        {open && !forGuest && (
           <div className="prose">
             {!booking.paid && <p>{booking.payment === "cash" ? d.cash : d.transfer}</p>}
             {!booking.paid && booking.payment === "transfer" && bank && <p className="done-bank" dir="ltr">{bank}</p>}
@@ -34,7 +49,7 @@ export default async function DonePage({ lang, reference, secret }) {
             <p>{d.keep}</p>
           </div>
         )}
-        {open && (
+        {open && !forGuest && (
           <p className="done-next">
             <SaveLink label={d.save} done={d.saved} title={`${d.title}, ${booking.apartment}`} />
             {apartment?.lat != null && <a className="link" href={`https://www.google.com/maps/dir/?api=1&destination=${apartment.lat},${apartment.lng}`} target="_blank" rel="noopener noreferrer">{d.directions}</a>}

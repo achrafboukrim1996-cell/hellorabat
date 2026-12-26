@@ -3,7 +3,7 @@ import { deleteApartmentRate, pay, saveApartmentRate, saveRate } from "@/app/ges
 import { money } from "@/lib/pricing";
 import { commissionLines, rateLabel } from "@/lib/server/bookings";
 import { all, get } from "@/lib/server/db";
-import { publicAddress } from "@/lib/server/referral";
+import { clicksOf, linkOf, publicAddress, referralDays } from "@/lib/server/referral";
 import ActionForm from "./ActionForm";
 import CopyButton from "./CopyButton";
 import { Card, Empty, Rate, Save, Select, Tag, day } from "./ui";
@@ -19,7 +19,9 @@ export default async function CommissionSheet({ personId, admin }) {
   const due = lines.filter((b) => !b.commission_paid_at);
   const paid = lines.filter((b) => b.commission_paid_at);
   const sum = (list) => list.reduce((n, b) => n + b.commission, 0);
-  const link = `${await publicAddress()}/r/${person.code}`;
+  const [address, days, clicks] = await Promise.all([publicAddress(), referralDays(), clicksOf(personId)]);
+  const link = linkOf(address, person.code);
+  const linkTo = (a) => linkOf(address, person.code, `/appartements/${a.slug}`);
 
   const table = (rows, pick) => (
     <div className="g-table">
@@ -53,11 +55,11 @@ export default async function CommissionSheet({ personId, admin }) {
       </dl>
 
       {person.code && Boolean(person.active) && (
-        <Card title={admin ? "Son lien" : "Votre lien"} note="Un visiteur qui réserve dans les 30 jours après avoir ouvert ce lien est compté automatiquement.">
+        <Card title={admin ? "Son lien" : "Votre lien"} note={`Un visiteur qui réserve jusqu’à ${days} jour${days > 1 ? "s" : ""} après avoir ouvert ce lien est compté automatiquement. Ouvertures : ${clicks}.`}>
           <p className="g-copy"><code>{link}</code> <CopyButton text={link} /></p>
           <details>
             <summary>Lien vers un appartement précis</summary>
-            <ul className="g-plain">{apartments.filter((a) => a.status === "online").map((a) => <li key={a.id}>{a.name} <span className="g-copy"><code>{link}/{a.slug}</code> <CopyButton text={`${link}/${a.slug}`} /></span></li>)}</ul>
+            <ul className="g-plain">{apartments.filter((a) => a.status === "online").map((a) => <li key={a.id}>{a.name} <span className="g-copy"><code>{linkTo(a)}</code> <CopyButton text={linkTo(a)} /></span></li>)}</ul>
           </details>
         </Card>
       )}

@@ -428,6 +428,7 @@ strong { font-weight: 600; }
 .checkout { display: grid; gap: 56px; padding: 40px var(--side) 96px; }
 .checkout h1 { margin-bottom: 40px; }
 .checkout-taken { margin: -16px 0 32px; font-weight: 500; }
+.checkout-for { max-width: 52ch; margin: -20px 0 36px; color: var(--muted); }
 .contact-form .trap { position: absolute; width: 1px; height: 1px; padding: 0; opacity: 0; clip-path: inset(50%); pointer-events: none; }
 .choices { margin: 0; padding: 0; border: 0; min-width: 0; }
 .choices legend { margin-bottom: 6px; padding: 0; color: var(--muted); font-size: 15px; }
@@ -599,6 +600,8 @@ strong { font-weight: 600; }
 @media (min-width: 768px) { .mine { padding-top: 72px; } .mine-list li { grid-template-columns: 140px 1fr auto; column-gap: 28px; } .mine-list li .link { grid-column: auto; } .mine-photo { aspect-ratio: 4 / 3; } }
 
 /* the affiliates' space, on the same page layout */
+.aff-book { margin-top: 32px; }
+.aff-guest { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .aff-figures { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 20px; margin: 48px 0 0; padding-block: 28px; border-block: 1px solid var(--line); }
 .aff-figures dt { color: var(--muted); font-size: 15px; }
 .aff-figures dd { margin: 4px 0 0; font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2rem); font-weight: 600; letter-spacing: -.02em; }

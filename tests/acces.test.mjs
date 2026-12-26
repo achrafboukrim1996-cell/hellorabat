@@ -191,3 +191,55 @@ test("lien d’un apporteur : code retenu 30 jours, code inconnu ignoré", async
   assert.match(known.headers.get("set-cookie"), /hellorabat-apporteur=CARIM222;.*Max-Age=2592000.*HttpOnly/i);
   assert.equal((await open("/r/INCONNU")).headers.get("set-cookie"), null);
 });
+
+// Follows an affiliate's link as a browser does, until the page
+async function follow(url, cookie = "", agent = "Mozilla/5.0") {
+  const kept = [];
+  for (let i = 0; i < 5; i++) {
+    const res = await fetch(new URL(url, base), { redirect: "manual", headers: { cookie, "user-agent": agent } });
+    kept.push(...res.headers.getSetCookie());
+    if (res.status !== 307) return { status: res.status, url, kept: kept.join("\n") };
+    url = res.headers.get("location").replace(base, "");
+  }
+  throw new Error("Trop de redirections");
+}
+
+test("?ref=CODE : sur toutes les pages, l’adresse redevient normale", async () => {
+  for (const [from, to] of [
+    ["/?ref=OMAR333", "/"],
+    ["/ar?ref=omar333", "/ar"],
+    ["/en/appartements?ref=OMAR333", "/en/appartements"],
+    ["/appartements/test-agdal?arrivee=2028-05-01&ref=OMAR333&depart=2028-05-04&voyageurs=2", "/appartements/test-agdal?arrivee=2028-05-01&depart=2028-05-04&voyageurs=2"],
+  ]) {
+    const { status, url, kept } = await follow(from);
+    assert.deepEqual([status, url], [200, to], from);
+    assert.match(kept, /hellorabat-apporteur=OMAR333;.*Max-Age=2592000/i, from);
+  }
+});
+
+test("?ref= inconnu ou piégé : la page s’ouvre, rien n’est retenu, on ne sort jamais du site", async () => {
+  for (const url of ["/?ref=INCONNU", "/?ref=", "/?ref=%27%20OR%201%3D1", "/contact?ref=a/b"]) {
+    const { status, kept } = await follow(url);
+    assert.deepEqual([status, kept], [200, ""], url);
+  }
+  for (const to of ["//ailleurs.test", "/.//ailleurs.test", "https://ailleurs.test/x", "/\\ailleurs.test", "javascript:alert(1)", "//", "http://["]) {
+    const location = (await open(`/r/OMAR333?vers=${encodeURIComponent(to)}`)).headers.get("location");
+    assert.match(location, /^\/(?![\/\\])/, to);
+    assert.equal(new URL(location, base).origin, base, to);
+  }
+});
+
+test("clics comptés, sauf les aperçus de message, et durée réglée par le propriétaire", async () => {
+  const db = new DatabaseSync(path.join(dir, "hellorabat.db"), { timeout: 5000 });
+  const clicks = () => db.prepare("SELECT COALESCE(SUM(clicks), 0) AS n FROM affiliate_clicks WHERE user_id = ?").get(people.carim).n;
+  const before = clicks();
+  await follow("/?ref=CARIM222");
+  assert.equal(clicks(), before + 1);
+  await follow("/?ref=CARIM222", "hellorabat-clic=CARIM222");
+  for (const robot of ["WhatsApp/2.23.20.0", "facebookexternalhit/1.1", "TelegramBot (like TwitterBot)", "Googlebot/2.1"]) await follow("/?ref=CARIM222", "", robot);
+  assert.equal(clicks(), before + 1);
+  db.prepare("INSERT INTO settings VALUES ('referral_days', '7')").run();
+  assert.match((await follow("/?ref=CARIM222")).kept, /hellorabat-apporteur=CARIM222;.*Max-Age=604800/i);
+  db.prepare("DELETE FROM settings WHERE key = 'referral_days'").run();
+  db.close();
+});

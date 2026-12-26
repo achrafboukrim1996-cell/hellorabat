@@ -563,6 +563,16 @@ export async function deleteMessage(id) {
   return null;
 }
 
+export async function saveReferralDays(_, data) {
+  const user = await requireUser("settings");
+  const days = whole(reader(data)("referral_days"), 1, 365);
+  if (!days) return fail("Indiquez un nombre de jours, entre 1 et 365.");
+  await saveSettings({ referral_days: String(days) });
+  await log(user, `Durée des liens d’affiliation : ${days} jour${days > 1 ? "s" : ""}`);
+  refresh();
+  return ok("Enregistré.");
+}
+
 export async function saveAgency(_, data) {
   const user = await requireUser("settings");
   const field = reader(data);

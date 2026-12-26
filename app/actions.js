@@ -1,18 +1,17 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { href, langs } from "@/lib/routes";
 import { publicApartment } from "@/lib/server/apartments";
 import { choosePassword, confirmEmail, emailOk, forgotPassword, MIN_PASSWORD, newLink, signUp } from "@/lib/server/accounts";
 import { joinAffiliates, readBank, saveOwnDetails } from "@/lib/server/affiliates";
-import { clientIp, currentClient, logIn, logOut, openSession, requireAffiliate, tooMany } from "@/lib/server/auth";
+import { clientIp, currentAffiliate, currentClient, logIn, logOut, openSession, requireAffiliate, tooMany } from "@/lib/server/auth";
 import { createBooking } from "@/lib/server/bookings";
 import { get, nowIso, run } from "@/lib/server/db";
 import { mailAccount, mailBooking, mailContact, mailReady } from "@/lib/server/mail";
 import { checkPassword, hashPassword } from "@/lib/server/password";
-import { REFERRAL_COOKIE } from "@/lib/server/referral";
+import { referrerOfVisitor } from "@/lib/server/referral";
 
 const reader = (data) => (name, max) => String(data.get(name) ?? "").trim().slice(0, max);
 const langFrom = (value) => (langs.includes(value) ? value : "fr");
@@ -32,8 +31,10 @@ export async function reserve(_, data) {
   const months = Number(field("months", 3));
   if (!Number.isInteger(months) || months < 0 || months > 12) return "dates";
 
-  const code = (await cookies()).get(REFERRAL_COOKIE)?.value;
-  const referrer = code && (await get("SELECT id FROM users WHERE code = ?", code));
+  // An affiliate who is logged in books for a guest: it is theirs, whatever link was opened on this browser before
+  const affiliate = await currentAffiliate();
+  const agent = affiliate?.status === "active" ? affiliate : null;
+  if (field("agent", 1) && !agent) return "login"; // logged out since the page was opened: better to say so than to lose their commission
   const { booking, error } = await createBooking({
     apartmentId: apartment.id,
     from: field("from", 10),
@@ -46,10 +47,11 @@ export async function reserve(_, data) {
     note: field("note", 1000),
     payment: field("payment", 10) === "transfer" ? "transfer" : "cash",
     lang,
-    referrerId: referrer?.id ?? null,
+    referrerId: agent?.id ?? (await referrerOfVisitor()),
     clientId: (await currentClient())?.id ?? null,
     expected: Number(field("total", 12)),
     source: "site",
+    user: agent,
   });
   if (error) {
     revalidatePath("/", "layout"); // shows the new price, or that the dates are gone

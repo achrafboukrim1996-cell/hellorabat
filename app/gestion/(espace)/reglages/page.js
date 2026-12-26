@@ -1,8 +1,9 @@
-import { saveAgency } from "@/app/gestion/actions";
+import { saveAgency, saveReferralDays } from "@/app/gestion/actions";
 import ActionForm from "@/components/gestion/ActionForm";
 import { Area, Card, Field, Head, Save } from "@/components/gestion/ui";
 import { requireUser } from "@/lib/server/auth";
 import { mailReady } from "@/lib/server/mail";
+import { referralDays } from "@/lib/server/referral";
 import { getSettings } from "@/lib/server/settings";
 
 export const metadata = { title: "Réglages" };
@@ -19,6 +20,12 @@ export default async function Page() {
           <Field label="Téléphone affiché" name="phone" type="tel" defaultValue={s.phone} />
           <Field label="E-mail" name="email" type="email" defaultValue={s.email} hint="Affiché sur la page Contact, il reçoit aussi les réservations et les messages." wide />
           <Area label="Coordonnées bancaires" name="bank" defaultValue={s.bank} maxLength={600} hint="Montrées seulement aux clients qui ont réservé et choisi le virement." />
+          <Save />
+        </ActionForm>
+      </Card>
+      <Card title="Liens des affiliés" note="Si un visiteur réserve dans ce délai après avoir ouvert un lien, la réservation est comptée à cette personne. Un changement vaut pour les liens ouverts à partir de maintenant.">
+        <ActionForm action={saveReferralDays} className="g-form">
+          <Field label="Durée, en jours" name="referral_days" type="number" min="1" max="365" defaultValue={await referralDays()} required />
           <Save />
         </ActionForm>
       </Card>

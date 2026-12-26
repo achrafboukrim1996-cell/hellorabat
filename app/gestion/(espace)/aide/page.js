@@ -20,8 +20,10 @@ const topics = [
   ["a", "Répondre à une demande d’affiliation", <>Les demandes sont en haut de {go("/gestion/affilies", "Affiliés")}. « Valider » donne à la personne son code et son lien, « Refuser » garde son espace fermé.</>],
   ["a", "Ajouter un affilié soi-même", <>{go("/gestion/affilies/nouveau", "Ajouter un affilié")} avec son nom et son taux. Son lien est sur sa fiche.</>],
   ["a", "Arrêter un affilié", <>Dans {go("/gestion/affilies", "Affiliés")}, ouvrez son nom, puis « Suspendre ». Son lien ne compte plus de nouvelles réservations. « Réactiver » le remet en route.</>],
+  ["a", "Corriger la personne à qui une réservation est comptée", <>Dans {go("/gestion/reservations", "Réservations")}, ouvrez la réservation et changez l’apporteur. L’ancien nom reste noté dessous.</>],
+  ["a", "Changer la durée des liens", <>Dans {go("/gestion/reglages", "Réglages")}, « Liens des affiliés ».</>],
   ["a", "Payer un affilié ou un commercial", <>Dans {go("/gestion/commissions", "Commissions")}, ouvrez son nom, cochez les réservations payées, puis « Marquer comme payées ».</>],
-  ["c", "Gagner une commission", "Envoyez votre lien, affiché sur la page d’accueil. Une réservation faite dans les 30 jours qui suivent la visite vous est comptée automatiquement."],
+  ["c", "Gagner une commission", "Envoyez votre lien, affiché sur la page d’accueil. Quand un visiteur l’ouvre puis réserve, la réservation vous est comptée automatiquement. La durée est écrite au-dessus du lien."],
   ["al", "Suivre les arrivées et le ménage", <>Tout est dans {go("/gestion/taches", "Tâches")}. Touchez « C’est fait » quand c’est terminé, et « Marquer comme réglé » quand le client a payé.</>],
   ["a", "Donner un nouveau mot de passe", <>Dans {go("/gestion/equipe", "Équipe")}, ouvrez la personne, puis créez un nouveau mot de passe.</>],
 ];

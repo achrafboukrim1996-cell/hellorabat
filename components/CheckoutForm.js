@@ -8,7 +8,8 @@ const fields = [
   { name: "email", type: "email", autoComplete: "email", dir: "ltr" },
 ];
 
-export default function CheckoutForm({ t, hidden, disabled, total, note }) {
+// `forGuest`: an affiliate books for somebody else, so the browser must not offer their own name
+export default function CheckoutForm({ t, hidden, disabled, total, note, forGuest }) {
   const [error, run, pending] = useActionState(reserve, null);
   const form = useRef(null);
   const wrongField = fields.some((f) => f.name === error);
@@ -31,7 +32,7 @@ export default function CheckoutForm({ t, hidden, disabled, total, note }) {
       {fields.map((f) => (
         <label key={f.name} className={f.name === "name" ? "is-full" : ""}>
           <span>{t[f.name]}</span>
-          <input {...f} aria-invalid={error === f.name || undefined} aria-describedby={error === f.name ? "checkout-status" : undefined} />
+          <input {...f} autoComplete={forGuest ? "off" : f.autoComplete} aria-invalid={error === f.name || undefined} aria-describedby={error === f.name ? "checkout-status" : undefined} />
         </label>
       ))}
       <fieldset className="choices is-full">

@@ -6,7 +6,7 @@ import { Card, Head, Save, Select, Tag, day, moment } from "@/components/gestion
 import { money } from "@/lib/pricing";
 import { href } from "@/lib/routes";
 import { requireUser } from "@/lib/server/auth";
-import { getBooking, rateLabel } from "@/lib/server/bookings";
+import { attributionLog, getBooking, rateLabel } from "@/lib/server/bookings";
 import { all } from "@/lib/server/db";
 import { guestText } from "@/lib/server/mail";
 import { fullNumber, whatsappUrl } from "@/lib/server/settings";
@@ -19,6 +19,7 @@ export default async function Page({ params }) {
   const b = await getBooking((await params).id);
   if (!b || (!admin && b.referrer_id !== user.id)) notFound();
   const people = admin ? await all("SELECT id, name FROM users WHERE role IN ('commercial', 'courtier') AND (active = 1 OR id = ?) ORDER BY name", b.referrer_id ?? 0) : [];
+  const changes = admin ? await attributionLog(b.id) : [];
   const open = b.status === "confirmed";
   const mobile = fullNumber(b.guest_phone);
   const onWhatsapp = mobile.replace(/\D/g, "").length > 9;
@@ -33,7 +34,7 @@ export default async function Page({ params }) {
     ["Total", <strong key="t">{money(b.total)}</strong>],
     ["Règlement", b.payment === "cash" ? "Espèces à l’arrivée" : "Virement bancaire"],
     ["Origine", b.source === "site" ? "Site" : "Agence"],
-    ["Créée", moment(b.created_at)],
+    ["Créée", `${moment(b.created_at)}${b.maker ? `, par ${b.maker}` : ""}`],
   ];
 
   return (
@@ -66,6 +67,12 @@ export default async function Page({ params }) {
             <Select key={b.referrer_id} label="Apporteur" name="referrer" defaultValue={b.referrer_id ?? ""} options={[["", "Personne"], ...people.map((p) => [p.id, p.name])]} hint="La commission est recalculée avec son taux actuel." />
             <Save />
           </ActionForm>
+        )}
+        {changes.length > 0 && (
+          <>
+            <h3>Historique de l’attribution</h3>
+            <ul className="g-plain">{changes.map((c, i) => <li key={i}><span>{c.old_value ? `${c.old_value} → ${c.new_value || "Personne"}` : `Comptée pour ${c.new_value}`}</span><span className="g-soft">{moment(c.at)}, {c.author}</span></li>)}</ul>
+          </>
         )}
       </Card>
     </>

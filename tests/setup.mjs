@@ -12,6 +12,8 @@ export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 // Next accepts "@/lib/x" and "./x" without an extension, Node does not. Its own modules only work inside the site.
 const inert = {
   "next/headers": "export const cookies = async () => globalThis.testCookies; export const headers = async () => new Headers();",
+  "next/cache": "export const revalidatePath = () => {};",
+  "next/server": "export const after = () => {};",
   "next/navigation": "const stop = (name) => (to) => { throw new Error(name + ' ' + to); }; export const redirect = stop('redirect'); export const notFound = stop('notFound');",
 };
 // The cookies of the visitor under test

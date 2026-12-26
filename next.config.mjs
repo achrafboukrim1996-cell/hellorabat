@@ -9,6 +9,8 @@ const nextConfig = {
     localPatterns: [{ pathname: "/photos/**", search: "" }, { pathname: "/images/**", search: "" }, { pathname: "/_next/static/media/**", search: "" }],
   },
   redirects: async () => [
+    // The link of an affiliate, ?ref=CODE on any page: /r/CODE remembers who sent the visitor, then opens that page without it
+    { source: "/:page((?!r/|gestion|api/|_next/).*)", has: [{ type: "query", key: "ref", value: "(?<code>[\\w-]{1,40})" }], destination: "/r/:code?vers=/:page", permanent: false },
     { source: "/favicon.ico", destination: "/icon.svg", permanent: false },
     // The page of the first version of the site, when there was a single apartment
     { source: "/appartement", destination: "/appartements/le-secret", permanent: false },

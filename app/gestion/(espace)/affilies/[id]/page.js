@@ -8,7 +8,7 @@ import { Card, Field, Head, Save, Select, Tag, moment } from "@/components/gesti
 import { getAffiliate, showBank, statuses, statusLog } from "@/lib/server/affiliates";
 import { requireUser, roles } from "@/lib/server/auth";
 import { rateLabel } from "@/lib/server/bookings";
-import { publicAddress } from "@/lib/server/referral";
+import { clicksOf, linkOf, publicAddress } from "@/lib/server/referral";
 
 export const metadata = { title: "Affilié" };
 
@@ -23,8 +23,8 @@ export default async function Page({ params }) {
   await requireUser("affiliates");
   const p = await getAffiliate((await params).id);
   if (!p) notFound();
-  const [changes, address] = await Promise.all([statusLog(p.id), publicAddress()]);
-  const link = `${address}/r/${p.code}`;
+  const [changes, address, clicks] = await Promise.all([statusLog(p.id), publicAddress(), clicksOf(p.id)]);
+  const link = linkOf(address, p.code);
   return (
     <>
       <Head title={p.name} back={{ href: "/gestion/affilies", label: "Affiliés" }}>
@@ -34,7 +34,7 @@ export default async function Page({ params }) {
         <AffiliateButtons person={p} />
       </Card>
       {p.status === "active" && (
-        <Card title="Son lien" note={`Code ${p.code}, taux ${rateLabel(p.rate_type, p.rate_value)}.${p.rate_value ? "" : " Ouvrez « Taux et commissions » pour régler son taux."}`}>
+        <Card title="Son lien" note={`Code ${p.code}, taux ${rateLabel(p.rate_type, p.rate_value)}, lien ouvert ${clicks} fois.${p.rate_value ? "" : " Ouvrez « Taux et commissions » pour régler son taux."}`}>
           <p className="g-copy"><code>{link}</code> <CopyButton text={link} /></p>
         </Card>
       )}
