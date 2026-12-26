@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 22 # the server's
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run build
@@ -65,7 +65,7 @@ jobs:
     env:
       HOST: ${{ vars.SERVER_HOST }}
       PORT: ${{ vars.SERVER_PORT || '22' }}
-      ACCOUNT: ${{ vars.SERVER_USER }}
+      ACCOUNT: ${{ secrets.SERVER_USER }} # a secret, so the public log hides it
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -84,8 +84,16 @@ jobs:
           ssh $options -p "$PORT" "$ACCOUNT@$HOST" 'mkdir -p ~/envoi'
           scp $options -P "$PORT" site.tar.gz scripts/serveur.sh "$ACCOUNT@$HOST:envoi/"
           ssh $options -p "$PORT" "$ACCOUNT@$HOST" 'bash ~/envoi/serveur.sh ~/envoi/site.tar.gz ~/hellorabat && rm -rf ~/envoi'
-      - name: Check that the site answers
+      # The empty application of cPanel answers everything with "It works!": only a file of this very version proves it is online
+      - name: Check that this version is online
         run: |
-          for i in $(seq 12); do curl -sf -o /dev/null https://hellorabat.ma/connexion && exit 0; sleep 5; done
-          echo "The new version is on the server, but https://hellorabat.ma does not answer"
-          exit 1
+          id=$(tar -xzOf site.tar.gz .next/BUILD_ID)
+          for i in $(seq 18); do
+            curl -s "https://hellorabat.ma/_next/static/$id/_buildManifest.js" | grep -q __BUILD_MANIFEST && online=yes && break
+            sleep 5
+          done
+          [ "$online" = yes ] || { echo "The files are on the server, but this version is not running"; exit 1; }
+          for page in /connexion /en /appartements/le-secret /; do
+            curl -s "https://hellorabat.ma$page" | grep -q HelloRabat || { echo "This version is running, but $page does not show the site"; exit 1; }
+            echo "$page ok"
+          done
