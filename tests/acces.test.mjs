@@ -61,6 +61,8 @@ const pages = {
   "/gestion/commissions": ["admin", "carim"],
   [`/gestion/commissions/${people.carim}`]: ["admin"],
   "/gestion/commissions/taux": ["admin"],
+  "/gestion/commissions/classement": ["admin"],
+  "/gestion/commissions/journal": ["admin"],
   "/gestion/affilies": ["admin"],
   "/gestion/affilies/nouveau": ["admin"],
   [`/gestion/affilies/${people.omar}`]: ["admin"],
@@ -79,8 +81,10 @@ test("pages publiques ouvertes à tous, dans les quatre langues", async () => {
   }
 });
 
+const files = ["/gestion/export/commissions", "/gestion/export/commissions?vue=classement", "/gestion/export/commissions?vue=journal"];
+
 test("sans connexion, la gestion est fermée", async () => {
-  for (const page of [...Object.keys(pages), "/gestion/export/reservations", `/gestion/export/commissions/${people.carim}`]) assert.ok(await refused(await open(page)), page);
+  for (const page of [...Object.keys(pages), ...files, "/gestion/export/reservations", `/gestion/export/commissions/${people.carim}`]) assert.ok(await refused(await open(page)), page);
   assert.ok(await refused(await open("/gestion", "hellorabat-session=invente")), "session inventée");
 });
 
@@ -90,6 +94,15 @@ for (const who of Object.keys(people)) {
     for (const [page, allowed] of Object.entries(pages)) assert.equal(!(await refused(await open(page, cookie))), allowed.includes(who), page);
   });
 }
+
+test("fichiers de tout le monde : le propriétaire seulement", async () => {
+  for (const file of files) {
+    const mine = await open(file, session(people.admin));
+    assert.deepEqual([mine.status, mine.headers.get("content-type"), mine.headers.get("cache-control")], [200, "text/csv; charset=utf-8", "no-store"], file);
+    for (const who of ["carim", "aya", "omar"]) assert.ok(await refused(await open(file, session(people[who]))), `${who} ${file}`);
+    assert.ok(await refused(await open(file, guest())), file);
+  }
+});
 
 const setStatus = (status) => {
   const db = new DatabaseSync(path.join(dir, "hellorabat.db"), { timeout: 5000 });

@@ -163,6 +163,7 @@ async function remove(d) {
   // Renamed in the admin: it may have become a real apartment
   if (a.name !== d.name) return console.log(`Gardé : ${a.name}, car son nom a été changé`);
   const photos = await all("SELECT file FROM photos WHERE apartment_id = ?", a.id);
+  await run("DELETE FROM affiliation_log WHERE apartment_id = ?1 OR booking_id IN (SELECT id FROM bookings WHERE apartment_id = ?1)", a.id);
   const { changes } = await run("DELETE FROM bookings WHERE apartment_id = ?", a.id);
   // Their commissions went with them, so what was paid for them must not stay in the sums
   await run("UPDATE commission_payments SET amount = (SELECT COALESCE(SUM(amount), 0) FROM commissions WHERE payment_id = commission_payments.id)");

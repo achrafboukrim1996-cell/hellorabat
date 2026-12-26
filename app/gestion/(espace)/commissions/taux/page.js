@@ -2,6 +2,7 @@ import Link from "next/link";
 import { removeRate, saveRate } from "@/app/gestion/actions";
 import ActionForm from "@/components/gestion/ActionForm";
 import ApartmentRates from "@/components/gestion/ApartmentRates";
+import CommissionTabs from "@/components/gestion/CommissionTabs";
 import { Card, Empty, Head, Rate, Save } from "@/components/gestion/ui";
 import { pickRate, rateText } from "@/lib/pricing";
 import { requireUser } from "@/lib/server/auth";
@@ -22,7 +23,8 @@ export default async function Page() {
   const usual = rates.find((r) => !r.user_id && !r.apartment_id);
   return (
     <>
-      <Head title="Taux de commission" back={{ href: "/gestion/commissions", label: "Commissions" }} />
+      <Head title="Taux de commission" />
+      <CommissionTabs current="/taux" />
       <Card title="Taux par défaut" note="Pour toutes les personnes et tous les appartements qui n’ont pas leur propre taux. La commission se calcule sur le séjour, sans le ménage.">
         <ActionForm action={saveRate.bind(null, null)} className="g-form"><Rate key={usual?.updated_at} rate={usual} hint={usual ? undefined : "Pas encore réglé : sans autre taux, la commission est de 0 %."} /><Save /></ActionForm>
         {usual && <ActionForm action={removeRate.bind(null, null, null)}><button className="g-link is-danger">Retirer le taux par défaut</button></ActionForm>}

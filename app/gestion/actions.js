@@ -9,7 +9,7 @@ import { emailOk } from "@/lib/server/accounts";
 import { keepAffiliate, newCode, readBank, setAffiliateStatus, vouchFor } from "@/lib/server/affiliates";
 import { can, log, logOut, requireUser, roles } from "@/lib/server/auth";
 import { cancelBooking, changeBooking, createBooking, setPaid, setReferrer } from "@/lib/server/bookings";
-import { payCommissions, setRate } from "@/lib/server/commissions";
+import { correctPayment, payCommissions, setRate } from "@/lib/server/commissions";
 import { dataDir, get, isDuplicate, nowIso, run, tx } from "@/lib/server/db";
 import { removePhoto } from "@/lib/server/files";
 import { mailBooking } from "@/lib/server/mail";
@@ -213,13 +213,13 @@ export async function moveApartment(id) {
   return null;
 }
 
-// Bookings must stay in the accounts, so an apartment that had some is only put away
+// Bookings must stay in the accounts, and the rates in the journal, so an apartment that had some is only put away
 export async function deleteApartment(id) {
   const user = await requireUser("apartments");
   const apartment = await getApartment(id);
   if (!apartment) return fail("Appartement introuvable.");
-  const { n } = await get("SELECT COUNT(*) AS n FROM bookings WHERE apartment_id = ?", apartment.id);
-  if (n) {
+  const { used } = await get("SELECT EXISTS (SELECT 1 FROM bookings WHERE apartment_id = ?1) OR EXISTS (SELECT 1 FROM affiliation_log WHERE apartment_id = ?1) AS used", apartment.id);
+  if (used) {
     await run("UPDATE apartments SET status = 'archived' WHERE id = ?", apartment.id);
     await log(user, `Appartement ${apartment.name} archivé`);
   } else {
@@ -401,11 +401,24 @@ export async function removeRate(userId, apartmentId) {
   return error ? fail(error) : null;
 }
 
+function readPayment(data) {
+  const field = reader(data);
+  return { paidOn: field("paid_on"), method: field("method"), reference: field("reference", 60) };
+}
+
 export async function pay(userId, _, data) {
   const user = await requireUser("payouts");
-  const { amount, error } = await payCommissions(userId, data.getAll("line").map(Number), user);
+  // Without the total that was on the screen, nothing is paid
+  const { amount, error } = await payCommissions(userId, data.getAll("line").map(Number), user, { ...readPayment(data), expected: Number(data.get("expected") ?? NaN) });
   refresh();
   return answer(error, `${centimes(amount ?? 0)} marqués comme payés.`);
+}
+
+export async function editPayment(id, _, data) {
+  const user = await requireUser("payouts");
+  const error = await correctPayment(id, readPayment(data), user);
+  refresh();
+  return answer(error, "Paiement corrigé.");
 }
 
 /* ---------- team ---------- */

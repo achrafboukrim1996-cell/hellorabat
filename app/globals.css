@@ -625,6 +625,7 @@ strong { font-weight: 600; }
 .aff-lines strong { color: var(--ink); font-size: 17px; font-weight: 600; }
 .aff-lines.is-rows li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
 .aff-lines h3 { font-variant-numeric: lining-nums; }
+.aff-ref { white-space: nowrap; }
 .mine .contact-form { margin-top: 28px; }
 @media (min-width: 768px) { .aff-figures { grid-template-columns: repeat(3, 1fr); } }
 

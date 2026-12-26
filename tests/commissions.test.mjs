@@ -14,6 +14,7 @@ const { all, get, run, tx } = await import("../lib/server/db.js");
 const { statement } = await import("../lib/server/statement.js");
 
 const admin = { id: people.admin, name: "Admin Test", role: "admin" };
+const cash = { paidOn: today(), method: "cash", reference: "" };
 const percent = (n) => ({ rate_type: "percent", rate_value: n });
 const fixed = (n) => ({ rate_type: "fixed", rate_value: n });
 const rate = (userId, apartmentId, value) => tx((q) => setRate(q, admin, userId, apartmentId, value));
@@ -33,7 +34,7 @@ async function finish(b) {
   return b;
 }
 const summary = async (id) => (await bookingLines(id)).map((l) => [l.user_id, l.kind, l.amount, l.state]);
-const payAll = async (userId) => payCommissions(userId, (await commissionLines(userId)).map((l) => l.id), admin);
+const payAll = async (userId) => payCommissions(userId, (await commissionLines(userId)).map((l) => l.id), admin, cash);
 const totals = async (userId) => {
   const { due, pending, paid } = (await commissionTotals()).find((p) => p.id === userId);
   return { due, pending, paid };
@@ -202,9 +203,9 @@ test("annulation après paiement : ajustement négatif, repris sur le paiement s
 
   const [next, small] = [await finish(await book(people.carim, { apartmentId: flats.ocean })), await finish(await book(people.carim, { price: 250 }))];
   const idOf = async (b2) => (await bookingLines(b2.id))[0].id;
-  assert.match((await payCommissions(people.carim, [await idOf(small)], admin)).error, /dépassent/, "10 DH ne couvrent pas 120 DH à reprendre");
+  assert.match((await payCommissions(people.carim, [await idOf(small)], admin, cash)).error, /dépassent/, "10 DH ne couvrent pas 120 DH à reprendre");
   // 2 × 900 at 10 % is 180, less the 120 to take back, even though nobody ticked them
-  assert.deepEqual(await payCommissions(people.carim, [await idOf(next)], admin), { amount: 6000 });
+  assert.deepEqual(await payCommissions(people.carim, [await idOf(next)], admin, cash), { amount: 6000 });
   assert.deepEqual(await totals(people.carim), { due: 1000, pending: 0, paid: 18000 });
   assert.equal((await getBooking(b.id)).fee, 0, "la réservation annulée ne coûte plus rien");
   assert.equal((await commissionTotals()).find((p) => p.id === people.carim).bookings, 2, "et n’est plus comptée");
@@ -257,7 +258,7 @@ test("deux paiements en même temps : la commission n’est payée qu’une fois
 
 test("payer les commissions d’un autre par erreur : aucun effet", async () => {
   const line = (await bookingLines((await finish(await book(people.omar))).id))[0];
-  assert.ok((await payCommissions(people.carim, [line.id, 999, NaN], admin)).error);
+  assert.ok((await payCommissions(people.carim, [line.id, 999, NaN], admin, cash)).error);
   assert.equal((await totals(people.omar)).due, 20000);
 });
 
@@ -314,7 +315,8 @@ test("seul le propriétaire règle les taux, paie et change une réservation", a
     saveRate: () => actions.saveRate(people.omar, null, form({ rate_type: "percent", rate_value: "90" })),
     "saveRate par défaut": () => actions.saveRate(null, null, form({ rate_type: "percent", rate_value: "90" })),
     removeRate: () => actions.removeRate(people.omar, null),
-    pay: () => actions.pay(people.omar, null, form({ line })),
+    pay: () => actions.pay(people.omar, null, form({ line, paid_on: today(), method: "cash", expected: "20000" })),
+    editPayment: () => actions.editPayment(1, null, form({ paid_on: today(), method: "cash" })),
     changeStay: () => actions.changeStay(b.id, null, form({ from: b.check_in, to: b.check_out, price: "9000" })),
     assignReferrer: () => actions.assignReferrer(b.id, null, form({ referrer: people.carim })),
     cancel: () => actions.cancel(b.id),

@@ -1,14 +1,17 @@
 import Link from "next/link";
-import { pay, removeRate, saveRate } from "@/app/gestion/actions";
+import { editPayment, pay, removeRate, saveRate } from "@/app/gestion/actions";
+import { today } from "@/lib/dates";
 import { centimes, rateText } from "@/lib/pricing";
-import { allRates, commissionLines, earned, ratesOf, sumOf } from "@/lib/server/commissions";
+import { showBank } from "@/lib/server/affiliates";
+import { allRates, commissionLines, earned, meansOf, methods, paymentsTo, ratesOf, sumOf } from "@/lib/server/commissions";
 import { all, get } from "@/lib/server/db";
 import { clicksOf, linkOf, publicAddress, referralDays } from "@/lib/server/referral";
 import { notes, states } from "@/lib/server/statement";
 import ActionForm from "./ActionForm";
 import ApartmentRates from "./ApartmentRates";
 import CopyButton from "./CopyButton";
-import { Card, Empty, Rate, Save, Tag, day } from "./ui";
+import PayTotal from "./PayTotal";
+import { Card, Empty, Field, Rate, Save, Select, Tag, day } from "./ui";
 
 const label = (r) => rateText(r.rate_type, r.rate_value);
 
@@ -39,11 +42,43 @@ function Lines({ lines, admin, pick, past }) {
   );
 }
 
+const Means = ({ paid_on, method, reference }) => (
+  <>
+    <Field label="Date du paiement" type="date" name="paid_on" defaultValue={paid_on} min="2020-01-01" max={today()} required />
+    <Select label="Mode de paiement" name="method" defaultValue={method} options={[...(method ? [] : [["", "Choisissez"]]), ...Object.entries(methods)]} />
+    <Field label="Référence" name="reference" defaultValue={reference} maxLength={60} autoComplete="off" hint="Facultatif : le numéro du virement ou du chèque." />
+  </>
+);
+
+function Payments({ payments, lines, admin }) {
+  return (
+    <ul className="g-plain g-payments">
+      {payments.map((p) => (
+        <li key={p.id}>
+          <div>
+            <strong>{day(p.paid_on)}</strong>
+            {meansOf(p) && <p>{meansOf(p)}</p>}
+            <p className="g-soft">{lines.filter((l) => l.payment_id === p.id).map((l, i) => <span key={l.id}>{i > 0 && ", "}<span className="g-ref">{l.ref}</span></span>)}</p>
+          </div>
+          <strong>{centimes(p.amount)}</strong>
+          {admin && (
+            <details>
+              <summary>Corriger</summary>
+              <ActionForm action={editPayment.bind(null, p.id)} className="g-form is-tight"><Means {...p} /><Save /></ActionForm>
+            </details>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 // What one person brought and earned. Only an administrator changes rates and marks commissions as paid.
 export default async function CommissionSheet({ personId, admin }) {
-  const [person, lines, rates, apartments] = await Promise.all([
-    get("SELECT id, code, active FROM users WHERE id = ?", personId),
+  const [person, lines, payments, rates, apartments] = await Promise.all([
+    get("SELECT u.id, u.code, u.active, a.bank FROM users u LEFT JOIN affiliates a ON a.user_id = u.id WHERE u.id = ?", personId),
     commissionLines(personId),
+    paymentsTo(personId),
     allRates(),
     all("SELECT id, name, slug, status FROM apartments WHERE status <> 'archived' ORDER BY position, id"),
   ]);
@@ -55,6 +90,7 @@ export default async function CommissionSheet({ personId, admin }) {
   const own = rates.find((r) => r.user_id === personId && !r.apartment_id);
   const link = linkOf(address, person.code);
   const linkTo = (a) => linkOf(address, person.code, `/appartements/${a.slug}`);
+  const nothing = <Empty>Aucune commission à payer.</Empty>;
 
   return (
     <>
@@ -76,13 +112,22 @@ export default async function CommissionSheet({ personId, admin }) {
       )}
 
       <Card title="À payer" note={owed < 0 ? `Le total est négatif : ${centimes(-owed)} seront déduits des prochaines commissions.` : due.some((l) => l.amount < 0) ? "Les retenues sont déduites automatiquement." : "Les commissions des séjours terminés."}>
-        {due.length === 0 ? <Empty>Aucune commission à payer.</Empty> : admin && due.some((l) => l.amount > 0) ? (
+        {/* The form stays when everything is paid, to keep the answer in view. The fields start again after each payment. */}
+        {!admin ? (due.length ? <Lines lines={due} /> : nothing) : (
           <ActionForm action={pay.bind(null, personId)} ask="Marquer les commissions cochées comme payées ?">
-            <Lines lines={due} admin pick />
-            <Save>Marquer comme payées</Save>
+            {due.length === 0 ? nothing : !due.some((l) => l.amount > 0) ? <Lines lines={due} admin /> : (
+              <>
+                <Lines lines={due} admin pick />
+                <div key={payments[0]?.id} className="g-form is-tight g-means"><Means paid_on={today()} method={payments[0]?.method || (person.bank ? "transfer" : "cash")} /></div>
+                {person.bank && <p className="g-copy g-bank">Son RIB <code>{showBank(person.bank)}</code> <CopyButton text={person.bank} label="Copier le RIB" /></p>}
+                <PayTotal lines={due} />
+                <Save>Marquer comme payées</Save>
+              </>
+            )}
           </ActionForm>
-        ) : <Lines lines={due} admin={admin} />}
+        )}
       </Card>
+      {payments.length > 0 && <Card title="Paiements"><Payments payments={payments} lines={lines} admin={admin} /></Card>}
       {pending.length > 0 && <Card title="En attente" note="À payer une fois le séjour terminé."><Lines lines={pending} admin={admin} /></Card>}
       {past.length > 0 && <Card title="Payées et annulées"><Lines lines={past} admin={admin} past /></Card>}
 

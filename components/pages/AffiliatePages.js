@@ -13,7 +13,7 @@ import { broughtIn, byMonth, commissionLines, earned, earnedIn, paymentsTo, rate
 import { mailReady } from "@/lib/server/mail";
 import { clicksOf, linkOf, publicAddress, referralDays } from "@/lib/server/referral";
 import { whatsappUrl } from "@/lib/server/settings";
-import { filterLines, readFilter } from "@/lib/server/statement";
+import { filterLines, periodsOf, readFilter } from "@/lib/server/statement";
 import AccountForm from "../AccountForm";
 import CopyButton from "../gestion/CopyButton";
 import ListFilter from "../ListFilter";
@@ -87,11 +87,8 @@ export async function AffiliatePage({ lang, search }) {
   const found = filterLines(lines, filter);
   const listed = search.tout ? found : found.slice(0, FIRST);
 
-  // The years and months that have a stay, the latest first, each year before its months
-  const dates = [...lines.map((l) => l.check_out.slice(0, 7)), filter.period].filter(Boolean);
-  const periods = [...new Set(dates.flatMap((d) => [d.slice(0, 4), d]))].sort((a, b) => (a.length < 7 ? `${a}-99` : a) < (b.length < 7 ? `${b}-99` : b) ? 1 : -1);
   const lists = [
-    ["periode", w.filter.period, filter.period, [["", w.filter.always], ...periods.map((p) => [p, p.length < 7 ? p : formatDate(`${p}-01`, t.locale, { month: "long", year: "numeric" })])]],
+    ["periode", w.filter.period, filter.period, [["", w.filter.always], ...periodsOf(lines, filter.period, t.locale)]],
     ["etat", w.filter.state, filter.state, [["", t.catalog.any], ["pending", w.waiting], ["due", w.due], ["paid", w.paid], ["cancelled", t.account.mine.status.cancelled]]],
     ["appartement", w.filter.flat, filter.apartment || "", [["", t.catalog.any], ...[...flats].sort((a, b) => a[1].localeCompare(b[1], "fr"))]],
   ];
@@ -177,7 +174,8 @@ export async function AffiliatePage({ lang, search }) {
               <li key={p.id}>
                 <div>
                   <h3>{formatDate(p.paid_on, t.locale, long)}</h3>
-                  <p>{lines.filter((l) => l.payment_id === p.id).map((l, i) => <span key={l.id}>{i > 0 && ", "}<bdi>{l.ref}</bdi></span>)}</p>
+                  {p.method && <p>{w.methods[p.method]}{p.reference && <>, <bdi>{p.reference}</bdi></>}</p>}
+                  <p>{lines.filter((l) => l.payment_id === p.id).map((l, i) => <span key={l.id}>{i > 0 && ", "}<bdi className="aff-ref">{l.ref}</bdi></span>)}</p>
                 </div>
                 <p><strong>{centimes(p.amount, t.locale)}</strong></p>
               </li>

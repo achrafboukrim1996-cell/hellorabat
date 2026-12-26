@@ -11,6 +11,7 @@ const { run, tx } = await import("../lib/server/db.js");
 const { filterLines, readFilter, statement } = await import("../lib/server/statement.js");
 
 const admin = { id: people.admin, name: "Admin Test", role: "admin" };
+const cash = { paidOn: today(), method: "cash", reference: "" };
 const omar = { id: people.omar, name: "Omar Courtier", code: "OMAR333" };
 const NONE = { period: "", state: "", apartment: 0 };
 const month = (n) => addMonths(`${today().slice(0, 7)}-01`, n).slice(0, 7);
@@ -26,7 +27,7 @@ async function book(referrerId, more = {}) {
 }
 // Moves a stay to another month, as if it had been booked for it
 const leaveIn = (b, to) => run("UPDATE bookings SET check_in = ?, check_out = ? WHERE id = ?", `${to}-01`, `${to}-03`, b.id);
-const payAll = async (userId) => payCommissions(userId, (await commissionLines(userId)).map((l) => l.id), admin);
+const payAll = async (userId) => payCommissions(userId, (await commissionLines(userId)).map((l) => l.id), admin, cash);
 const files = async (person, query) => (await statement(person, query)).text();
 
 beforeEach(async () => {

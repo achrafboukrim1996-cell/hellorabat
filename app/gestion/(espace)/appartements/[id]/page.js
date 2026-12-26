@@ -63,7 +63,7 @@ function Infos({ a }) {
           <div className="g-form"><Field label="Lien ou numéro de l’annonce" name="airbnb" defaultValue={a.airbnb_id} wide /></div>
         </Card>
       </ActionForm>
-      <Card title="Supprimer" note="Un appartement qui a déjà des réservations est archivé, pour garder vos comptes.">
+      <Card title="Supprimer" note="Un appartement qui a déjà eu des réservations ou un taux de commission est archivé, pour garder vos comptes.">
         <ActionForm action={deleteApartment.bind(null, a.id)} ask={`Supprimer ${a.name} ?`}><button className="g-link is-danger">Supprimer cet appartement</button></ActionForm>
       </Card>
     </>
