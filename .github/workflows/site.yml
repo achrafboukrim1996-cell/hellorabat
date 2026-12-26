@@ -21,7 +21,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      NEXT_PUBLIC_SITE_URL: https://hellorabat.ma
       NEXT_TELEMETRY_DISABLED: 1
     steps:
       - uses: actions/checkout@v7
@@ -32,6 +31,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run build
         env:
+          NEXT_PUBLIC_SITE_URL: https://hellorabat.ma
           DATA_DIR: ${{ runner.temp }}/build-data
       # After the build: some tests open the built site
       - run: npm test
