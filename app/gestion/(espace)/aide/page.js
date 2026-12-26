@@ -33,6 +33,7 @@ const topics = [
   ["a", "Annuler une réservation dont la commission est déjà payée", "Annulez-la normalement. La somme est déduite toute seule de la prochaine commission de cette personne."],
   ["c", "Gagner une commission", "Envoyez votre lien, affiché sur la page d’accueil. Quand un visiteur l’ouvre puis réserve, la réservation vous est comptée automatiquement. La durée est écrite au-dessus du lien."],
   ["al", "Suivre les arrivées et le ménage", <>Tout est dans {go("/gestion/taches", "Tâches")}. Touchez « C’est fait » quand c’est terminé, et « Marquer comme réglé » quand le client a payé.</>],
+  ["a", "Savoir quels e-mails partent tout seuls", <>Au client, la confirmation de sa réservation. À vous, chaque réservation et chaque message. À un affilié, l’ouverture de son compte, puis chaque réservation qui lui est comptée et chaque paiement ; un commercial reçoit ces deux derniers. {go("/gestion/reglages", "Réglages")} indique si l’envoi est branché.</>],
   ["a", "Donner un nouveau mot de passe", <>Dans {go("/gestion/equipe", "Équipe")}, ouvrez la personne, puis créez un nouveau mot de passe.</>],
 ];
 const letters = { admin: "a", commercial: "c", accueil: "l" };

@@ -53,14 +53,14 @@ beforeEach(async () => {
 
 test("un paiement garde sa date, son mode et sa référence, et l’écrit au journal", async () => {
   await book(omar.id);
-  assert.deepEqual(await payAll(omar.id, { paidOn: "2026-01-15", method: "transfer", reference: "VIR-118" }), { amount: 12000 });
+  const answer = await payAll(omar.id, { paidOn: "2026-01-15", method: "transfer", reference: "VIR-118" });
   const [{ id, ...payment }] = await paymentsTo(omar.id);
+  assert.deepEqual(answer, { id, amount: 12000 });
   assert.deepEqual(payment, { paid_on: "2026-01-15", method: "transfer", reference: "VIR-118", amount: 12000 });
   assert.equal((await commissionLines(omar.id))[0].paid_on, "2026-01-15");
   const [line] = await journal();
   assert.deepEqual([line.author, line.about, line.before, flat(line.after)], ["Admin Test", "Paiement à Omar Courtier", "", "120 DH le 15 janvier 2026, Virement, réf. VIR-118"]);
   assert.match(flat((await get("SELECT action FROM history ORDER BY id DESC LIMIT 1")).action), /^Commissions payées à Omar Courtier : 120 DH le 15 janvier 2026/);
-  assert.ok(id);
 });
 
 test("date impossible ou mode inconnu : rien n’est payé", async () => {
@@ -78,7 +78,7 @@ test("le total a changé depuis l’affichage : rien n’est payé, le bon total
   const answer = await payCommissions(omar.id, seen, admin, { ...transfer, expected: 24000 });
   assert.match(flat(answer.error), /maintenant de 120 DH/);
   assert.deepEqual(await paymentsTo(omar.id), []);
-  assert.deepEqual(await payCommissions(omar.id, seen, admin, { ...transfer, expected: 12000 }), { amount: 12000 });
+  assert.equal((await payCommissions(omar.id, seen, admin, { ...transfer, expected: 12000 })).amount, 12000);
 });
 
 test("formulaire du propriétaire : payer, puis corriger la date, le mode et la référence, jamais le montant", async () => {

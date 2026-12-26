@@ -178,7 +178,7 @@ test("en attente pendant le séjour, due le jour du départ, payée ensuite", as
   await run("UPDATE bookings SET check_out = ? WHERE id = ?", today(), b.id);
   assert.equal(await state(), "due");
   assert.equal(await dueToAll(), 12000);
-  assert.deepEqual(await payAll(people.carim), { amount: 12000 });
+  assert.equal((await payAll(people.carim)).amount, 12000);
   assert.equal(await state(), "paid");
   assert.deepEqual(await totals(people.carim), { due: 0, pending: 0, paid: 12000 });
   assert.deepEqual({ ...(await get("SELECT user_id, paid_on, amount, created_by FROM commission_payments")) }, { user_id: people.carim, paid_on: today(), amount: 12000, created_by: people.admin });
@@ -205,7 +205,7 @@ test("annulation après paiement : ajustement négatif, repris sur le paiement s
   const idOf = async (b2) => (await bookingLines(b2.id))[0].id;
   assert.match((await payCommissions(people.carim, [await idOf(small)], admin, cash)).error, /dépassent/, "10 DH ne couvrent pas 120 DH à reprendre");
   // 2 × 900 at 10 % is 180, less the 120 to take back, even though nobody ticked them
-  assert.deepEqual(await payCommissions(people.carim, [await idOf(next)], admin, cash), { amount: 6000 });
+  assert.equal((await payCommissions(people.carim, [await idOf(next)], admin, cash)).amount, 6000);
   assert.deepEqual(await totals(people.carim), { due: 1000, pending: 0, paid: 18000 });
   assert.equal((await getBooking(b.id)).fee, 0, "la réservation annulée ne coûte plus rien");
   assert.equal((await commissionTotals()).find((p) => p.id === people.carim).bookings, 2, "et n’est plus comptée");

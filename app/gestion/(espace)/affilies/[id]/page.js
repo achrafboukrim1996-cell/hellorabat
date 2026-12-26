@@ -9,6 +9,7 @@ import { pickRate, rateText } from "@/lib/pricing";
 import { getAffiliate, showBank, statuses, statusLog } from "@/lib/server/affiliates";
 import { requireUser, roles } from "@/lib/server/auth";
 import { allRates } from "@/lib/server/commissions";
+import { canWriteTo } from "@/lib/server/mail";
 import { clicksOf, linkOf, publicAddress } from "@/lib/server/referral";
 
 export const metadata = { title: "Affilié" };
@@ -24,7 +25,7 @@ export default async function Page({ params }) {
   await requireUser("affiliates");
   const p = await getAffiliate((await params).id);
   if (!p) notFound();
-  const [changes, address, clicks, rates] = await Promise.all([statusLog(p.id), publicAddress(), clicksOf(p.id), allRates()]);
+  const [changes, address, clicks, rates, told] = await Promise.all([statusLog(p.id), publicAddress(), clicksOf(p.id), allRates(), canWriteTo(p.id)]);
   const rate = pickRate(rates, p.id);
   const link = linkOf(address, p.code);
   return (
@@ -32,7 +33,7 @@ export default async function Page({ params }) {
       <Head title={p.name} back={{ href: "/gestion/affilies", label: "Affiliés" }}>
         {p.code && <Link className="g-link" href={`/gestion/commissions/${p.id}`}>Taux et commissions</Link>}
       </Head>
-      <Card title={<>{statuses[p.status]}{p.email && !p.email_verified_at && <Tag>E-mail pas encore confirmé</Tag>}</>} note={explain[p.status]}>
+      <Card title={<>{statuses[p.status]}{p.email && !p.email_verified_at && <Tag>E-mail pas encore confirmé</Tag>}</>} note={`${explain[p.status]}${told && p.status !== "active" ? " Dès que le compte est actif, un e-mail lui donne son lien." : ""}`}>
         <AffiliateButtons person={p} />
       </Card>
       {p.status === "active" && (

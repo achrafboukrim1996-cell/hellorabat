@@ -29,7 +29,7 @@ export default async function Page() {
           <Save />
         </ActionForm>
       </Card>
-      <Card title="E-mails"><p>{mailReady() ? "Les confirmations partent automatiquement." : "L’envoi automatique n’est pas encore branché. La personne qui gère le site le fait une seule fois (SMTP_URL et MAIL_FROM dans .env.local)."}</p></Card>
+      <Card title="E-mails"><p>{mailReady() ? "Les e-mails partent automatiquement : la confirmation au client, les réservations et les messages à l’agence, et aux affiliés l’ouverture de leur compte, leurs réservations et leurs paiements." : "L’envoi automatique n’est pas encore branché. La personne qui gère le site le fait une seule fois (SMTP_URL et MAIL_FROM dans .env.local)."}</p></Card>
     </>
   );
 }

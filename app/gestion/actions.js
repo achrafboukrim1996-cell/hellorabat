@@ -8,11 +8,11 @@ import { blockNights, freeSlug, getApartment, syncIcal, unblock } from "@/lib/se
 import { emailOk } from "@/lib/server/accounts";
 import { keepAffiliate, newCode, readBank, setAffiliateStatus, vouchFor } from "@/lib/server/affiliates";
 import { can, log, logOut, requireUser, roles } from "@/lib/server/auth";
-import { cancelBooking, changeBooking, createBooking, setPaid, setReferrer } from "@/lib/server/bookings";
+import { cancelBooking, changeBooking, createBooking, getBooking, setPaid, setReferrer } from "@/lib/server/bookings";
 import { correctPayment, payCommissions, setRate } from "@/lib/server/commissions";
 import { dataDir, get, isDuplicate, nowIso, run, tx } from "@/lib/server/db";
 import { removePhoto } from "@/lib/server/files";
-import { mailBooking } from "@/lib/server/mail";
+import { canWriteTo, mailBooking, mailOpened, mailPayment, mailReferrer } from "@/lib/server/mail";
 import { checkPassword, hashPassword, randomCode } from "@/lib/server/password";
 import { fullNumber, saveSettings } from "@/lib/server/settings";
 import { centimes, money } from "@/lib/pricing";
@@ -366,9 +366,14 @@ export async function markPaid(id, paid) {
 
 export async function assignReferrer(id, _, data) {
   const user = await requireUser("payouts");
+  const before = await getBooking(id);
   const error = await setReferrer(id, Number(data.get("referrer")) || null, user);
+  const booking = await getBooking(id);
+  // Only the person who has just received it is told, not the one who had it
+  const told = !error && booking.referrer_id !== before.referrer_id && (await canWriteTo(booking.referrer_id));
+  if (told) after(() => mailReferrer(booking));
   refresh();
-  return answer(error, "Enregistré.");
+  return answer(error, told ? `Enregistré. Un e-mail part à ${booking.referrer}.` : "Enregistré.");
 }
 
 /* ---------- commissions ---------- */
@@ -409,9 +414,11 @@ function readPayment(data) {
 export async function pay(userId, _, data) {
   const user = await requireUser("payouts");
   // Without the total that was on the screen, nothing is paid
-  const { amount, error } = await payCommissions(userId, data.getAll("line").map(Number), user, { ...readPayment(data), expected: Number(data.get("expected") ?? NaN) });
+  const { id, amount, error } = await payCommissions(userId, data.getAll("line").map(Number), user, { ...readPayment(data), expected: Number(data.get("expected") ?? NaN) });
+  const told = amount > 0 && (await canWriteTo(userId)); // nothing to announce when the deductions took it all
+  if (told) after(() => mailPayment(id));
   refresh();
-  return answer(error, `${centimes(amount ?? 0)} marqués comme payés.`);
+  return answer(error, `${centimes(amount ?? 0)} marqués comme payés.${told ? " Un e-mail part à cette personne." : ""}`);
 }
 
 export async function editPayment(id, _, data) {
@@ -510,6 +517,7 @@ export async function resetPassword(id) {
 export async function decideAffiliate(id, status) {
   const user = await requireUser("affiliates");
   const error = await setAffiliateStatus(id, status, user);
+  if (!error && status === "active") after(() => mailOpened(id));
   refresh();
   return error ? fail(error) : null;
 }

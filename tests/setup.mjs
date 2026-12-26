@@ -13,7 +13,7 @@ export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 const inert = {
   "next/headers": "export const cookies = async () => globalThis.testCookies; export const headers = async () => new Headers();",
   "next/cache": "export const revalidatePath = () => {};",
-  "next/server": "export const after = () => {};",
+  "next/server": "export const after = (work) => globalThis.testAfter?.(work);", // a test that sets it runs the work itself
   "next/navigation": "const stop = (name) => (to) => { throw new Error(name + ' ' + to); }; export const redirect = stop('redirect'); export const notFound = stop('notFound');",
 };
 // The cookies of the visitor under test
