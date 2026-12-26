@@ -79,6 +79,12 @@ test("clics : un par navigateur et par jour, sans les robots ni son propre lien"
   await logOut();
 });
 
+test("WhatsApp : le numéro de l’agence dès le départ, puis celui des réglages, même effacé", async () => {
+  assert.equal((await getSettings()).whatsapp, "+212615770179");
+  await saveSettings({ whatsapp: "" });
+  assert.equal((await getSettings()).whatsapp, "");
+});
+
 test("durée du lien : 30 jours, réglable, sans toucher aux autres réglages", async () => {
   assert.equal(await referralDays(), 30);
   await saveSettings({ whatsapp: "+212600000000", email: "a@test.local", phone: "", bank: "" });
