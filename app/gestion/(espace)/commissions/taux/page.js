@@ -25,14 +25,14 @@ export default async function Page() {
     <>
       <Head title="Taux de commission" />
       <CommissionTabs current="/taux" />
-      <Card title="Taux par défaut" note="Pour toutes les personnes et tous les appartements qui n’ont pas leur propre taux. La commission se calcule sur le séjour, sans le ménage.">
+      <Card side title="Taux par défaut" note="Pour toutes les personnes et tous les appartements qui n’ont pas leur propre taux. La commission se calcule sur le séjour, sans le ménage.">
         <ActionForm action={saveRate.bind(null, null)} className="g-form"><Rate key={usual?.updated_at} rate={usual} hint={usual ? undefined : "Pas encore réglé : sans autre taux, la commission est de 0 %."} /><Save /></ActionForm>
         {usual && <ActionForm action={removeRate.bind(null, null, null)}><button className="g-link is-danger">Retirer le taux par défaut</button></ActionForm>}
       </Card>
-      <Card title="Taux par appartement" note="Pour les personnes sans taux personnel.">
+      <Card side title="Taux par appartement" note="Pour les personnes sans taux personnel.">
         <ApartmentRates rates={rates.filter((r) => !r.user_id)} apartments={apartments} />
       </Card>
-      <Card title="Taux par personne" note="Ouvrez une personne pour changer son taux, ou lui en donner un pour un seul appartement.">
+      <Card side title="Taux par personne" note="Ouvrez une personne pour changer son taux, ou lui en donner un pour un seul appartement.">
         {people.length === 0 ? <Empty>Aucun commercial ni affilié pour l’instant.</Empty> : (
           <ul className="g-plain">
             {people.map((p) => (
@@ -44,7 +44,7 @@ export default async function Page() {
           </ul>
         )}
       </Card>
-      <Card title="Quel taux s’applique ?">
+      <Card side title="Quel taux s’applique ?">
         <ol className="g-steps">
           <li>Le taux de la personne pour cet appartement.</li>
           <li>Sinon, le taux de la personne.</li>

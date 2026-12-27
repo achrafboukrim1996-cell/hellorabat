@@ -18,7 +18,7 @@ export default async function Page({ params }) {
       <Head title={p.name} back={{ href: "/gestion/equipe", label: "Équipe" }}>
         {p.role === "commercial" && <Link className="g-link" href={`/gestion/commissions/${p.id}`}>Commissions et lien</Link>}
       </Head>
-      <Card>
+      <Card side title="Fiche">
         <ActionForm action={savePerson.bind(null, p.id)} className="g-form">
           <Field label="Nom" name="name" defaultValue={p.name} required maxLength={80} />
           <Select label="Rôle" name="role" defaultValue={p.role} options={Object.entries(roles)} />
@@ -29,7 +29,7 @@ export default async function Page({ params }) {
         </ActionForm>
       </Card>
       {p.email && (
-        <Card title="Mot de passe" note="L’ancien ne fonctionnera plus.">
+        <Card side title="Mot de passe" note="L’ancien ne fonctionnera plus.">
           <ActionForm action={resetPassword.bind(null, p.id)} ask={`Créer un nouveau mot de passe pour ${p.name} ?`}><button className="g-link">Créer un nouveau mot de passe</button></ActionForm>
         </Card>
       )}

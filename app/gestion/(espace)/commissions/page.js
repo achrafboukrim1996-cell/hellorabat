@@ -40,18 +40,18 @@ export default async function Page() {
       </dl>
       <p className="g-note">Ouvrez un nom pour voir ses commissions et les marquer comme payées.</p>
       {people.length === 0 ? <Empty>Aucun commercial ni affilié pour l’instant.</Empty> : (
-        <div className="g-table">
+        <div className="g-table is-stack">
           <table>
             <thead><tr><th>Nom</th><th className="is-num">À payer</th><th className="is-num">En attente</th><th className="is-num">Payé</th><th className="is-num">Réservations</th><th className="is-num">Taux</th></tr></thead>
             <tbody>
               {people.map((p) => (
                 <tr key={p.id} className={p.active ? "" : "is-off"}>
-                  <td><Link href={`/gestion/commissions/${p.id}`}>{p.name}</Link>{!p.active && <Tag tone="off">Inactif</Tag>}<small className="g-why">{roles[p.role]}</small></td>
-                  <td className="is-num"><strong>{centimes(p.due)}</strong></td>
-                  <td className="is-num">{centimes(p.pending)}</td>
-                  <td className="is-num">{centimes(p.paid)}</td>
-                  <td className="is-num">{p.bookings}</td>
-                  <td className="is-num">{label(pickRate(rates, p.id))}</td>
+                  <td className="is-main"><Link href={`/gestion/commissions/${p.id}`}>{p.name}</Link>{!p.active && <Tag tone="off">Inactif</Tag>}<small className="g-why">{roles[p.role]}</small></td>
+                  <td className="is-num is-end"><strong>{centimes(p.due)}</strong></td>
+                  <td className="is-num" data-label="En attente">{centimes(p.pending)}</td>
+                  <td className="is-num" data-label="Payé">{centimes(p.paid)}</td>
+                  <td className="is-num" data-label="Réservations">{p.bookings}</td>
+                  <td className="is-num" data-label="Taux">{label(pickRate(rates, p.id))}</td>
                 </tr>
               ))}
             </tbody>

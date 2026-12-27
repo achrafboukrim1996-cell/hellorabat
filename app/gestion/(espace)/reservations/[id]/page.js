@@ -3,6 +3,7 @@ import { assignReferrer, cancel, changeStay, markPaid } from "@/app/gestion/acti
 import ScrollTop from "@/components/ScrollTop";
 import ActionForm from "@/components/gestion/ActionForm";
 import ChangeStay from "@/components/gestion/ChangeStay";
+import Icon from "@/components/gestion/Icon";
 import { Card, Head, Save, Select, Tag, day, moment } from "@/components/gestion/ui";
 import { today } from "@/lib/dates";
 import { centimes, money, rateText } from "@/lib/pricing";
@@ -37,10 +38,6 @@ export default async function Page({ params }) {
     ["Départ", [day(b.check_out), b.departure_time].filter(Boolean).join(", ")],
     ["Nuits", b.nights],
     ["Voyageurs", b.guests],
-    ["Séjour", money(b.stay_amount)],
-    ["Ménage", money(b.cleaning)],
-    ["Total", <strong key="t">{money(b.total)}</strong>],
-    ["Règlement", b.payment === "cash" ? "Espèces à l’arrivée" : "Virement bancaire"],
     ["Origine", b.source === "site" ? "Site" : "Agence"],
     ["Créée", `${moment(b.created_at)}${b.maker ? `, par ${b.maker}` : ""}`],
   ];
@@ -48,35 +45,45 @@ export default async function Page({ params }) {
   return (
     <>
       <ScrollTop />
-      <Head title={b.ref} back={{ href: "/gestion/reservations", label: "Réservations" }}>
+      <Head title={b.guest_name} sub={`Réservation ${b.ref}`} back={{ href: "/gestion/reservations", label: "Réservations" }}>
         {!open ? <Tag tone="off">Annulée</Tag> : b.paid ? <Tag tone="good">Réglée</Tag> : <Tag tone="warn">À régler</Tag>}
         <a className="g-link" href={href(b.lang, `/reservation/${b.ref}?cle=${b.access_key}`)} target="_blank">Page du client</a>
       </Head>
-      <Card title={b.guest_name}>
-        <p className="g-row">
-          {b.guest_phone && <a className="g-link" href={`tel:${mobile}`}>{b.guest_phone}</a>}
-          {onWhatsapp && <a className="g-link" href={whatsappUrl(mobile)} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
-          {b.guest_email && <a className="g-link" href={`mailto:${b.guest_email}`}>{b.guest_email}</a>}
-        </p>
-        {open && onWhatsapp && <p className="g-send"><a className="btn g-btn" href={whatsappUrl(mobile, await guestText(b))} target="_blank" rel="noopener noreferrer">Envoyer la confirmation sur WhatsApp</a></p>}
-        {b.note && <p className="g-quote">{b.note}</p>}
-        <dl className="g-list">{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-        {admin && open && (
-          <div className="g-row">
-            <ActionForm action={markPaid.bind(null, b.id, !b.paid)}><button className={b.paid ? "g-link" : "btn g-btn"}>{b.paid ? "Marquer comme non réglée" : "Marquer comme réglée"}</button></ActionForm>
-            <ActionForm action={cancel.bind(null, b.id)} ask={`Annuler la réservation de ${b.guest_name} ? Les nuits seront de nouveau libres. Le client n’est pas prévenu automatiquement.`}><button className="g-link is-danger">Annuler la réservation</button></ActionForm>
-          </div>
-        )}
-      </Card>
+      <div className="g-cols">
+        <Card title="Séjour">
+          <p className="g-chips">
+            {b.guest_phone && <a className="g-chip" href={`tel:${mobile}`}><Icon name="phone" />{b.guest_phone}</a>}
+            {onWhatsapp && <a className="g-chip" href={whatsappUrl(mobile)} target="_blank" rel="noopener noreferrer"><Icon name="whatsapp" />WhatsApp</a>}
+            {b.guest_email && <a className="g-chip" href={`mailto:${b.guest_email}`}><Icon name="mail" />{b.guest_email}</a>}
+          </p>
+          {b.note && <p className="g-quote">{b.note}</p>}
+          <dl className="g-list">{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+          {open && onWhatsapp && <p><a className="btn g-btn" href={whatsappUrl(mobile, await guestText(b))} target="_blank" rel="noopener noreferrer">Envoyer la confirmation sur WhatsApp</a></p>}
+        </Card>
+        <Card title="Règlement">
+          <dl className="g-list is-sum">
+            <div><dt>Séjour</dt><dd>{money(b.stay_amount)}</dd></div>
+            <div><dt>Ménage</dt><dd>{money(b.cleaning)}</dd></div>
+            <div><dt>Mode</dt><dd>{b.payment === "cash" ? "Espèces à l’arrivée" : "Virement bancaire"}</dd></div>
+            <div><dt>Total</dt><dd>{money(b.total)}</dd></div>
+          </dl>
+          {admin && open && (
+            <div className="g-row">
+              <ActionForm action={markPaid.bind(null, b.id, !b.paid)}><button className={b.paid ? "g-link" : "btn g-btn"}>{b.paid ? "Marquer comme non réglée" : "Marquer comme réglée"}</button></ActionForm>
+              <ActionForm action={cancel.bind(null, b.id)} ask={`Annuler la réservation de ${b.guest_name} ? Les nuits seront de nouveau libres. Le client n’est pas prévenu automatiquement.`}><button className="g-link is-danger">Annuler la réservation</button></ActionForm>
+            </div>
+          )}
+        </Card>
+      </div>
       {admin && open && (
-        <Card title="Changer les dates ou le prix" note="Le client n’est pas prévenu automatiquement. La commission suit, avec le taux du jour de la réservation.">
+        <Card side title="Changer les dates ou le prix" note="Le client n’est pas prévenu automatiquement. La commission suit, avec le taux du jour de la réservation.">
           <ActionForm action={changeStay.bind(null, b.id)} className="g-form">
             <ChangeStay key={`${b.check_in} ${b.check_out} ${b.total}`} booking={{ check_in: b.check_in, check_out: b.check_out, cleaning: b.cleaning, total: b.total }} apartment={(({ price, price_weekend, price_month, cleaning, seasons }) => ({ price, price_weekend, price_month, cleaning, seasons }))(apartment)} taken={taken} />
             <Save>Changer la réservation</Save>
           </ActionForm>
         </Card>
       )}
-      <Card title="Commission">
+      <Card side title="Commission">
         {lines.length === 0 ? <p>Aucun apporteur.</p> : (
           <ul className="g-plain">
             {lines.map((l) => (

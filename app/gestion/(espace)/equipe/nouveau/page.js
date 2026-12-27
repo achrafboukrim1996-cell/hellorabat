@@ -13,7 +13,7 @@ export default async function Page() {
   return (
     <>
       <Head title="Nouvelle personne" back={{ href: "/gestion/equipe", label: "Équipe" }} />
-      <Card>
+      <Card side title="Sa fiche" note="Son mot de passe s’affiche une fois la personne ajoutée.">
         <ActionForm action={createPerson} className="g-form" reset>
           <Field label="Nom" name="name" required maxLength={80} />
           <Select label="Rôle" name="role" defaultValue="commercial" options={Object.entries(roles).filter(([role]) => role !== "courtier")} />

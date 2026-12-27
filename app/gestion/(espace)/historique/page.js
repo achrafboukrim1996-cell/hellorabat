@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { Empty, Head, moment } from "@/components/gestion/ui";
+import { Empty, Head, moment, plainDay } from "@/components/gestion/ui";
 import { requireUser } from "@/lib/server/auth";
 import { all } from "@/lib/server/db";
 
 export const metadata = { title: "Historique" };
 
 const SIZE = 100;
+const readable = (action) => action.replace(/\b20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])\b/g, plainDay);
 
 export default async function Page({ searchParams }) {
   await requireUser("history");
@@ -15,10 +16,10 @@ export default async function Page({ searchParams }) {
     <>
       <Head title="Historique" />
       {rows.length === 0 ? <Empty>Rien pour l’instant.</Empty> : (
-        <div className="g-table">
+        <div className="g-table is-stack">
           <table>
             <thead><tr><th>Date</th><th>Qui</th><th>Action</th></tr></thead>
-            <tbody>{rows.slice(0, SIZE).map((h) => <tr key={h.id}><td>{moment(h.at)}</td><td>{h.user_name}</td><td className="is-text">{h.action}</td></tr>)}</tbody>
+            <tbody>{rows.slice(0, SIZE).map((h) => <tr key={h.id}><td>{moment(h.at)}</td><td>{h.user_name}</td><td className="is-text is-main">{readable(h.action)}</td></tr>)}</tbody>
           </table>
         </div>
       )}

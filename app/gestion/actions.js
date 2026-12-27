@@ -549,10 +549,10 @@ export async function toggleTask(id) {
 
 export async function assignTask(id, _, data) {
   await requireUser("team");
-  const person = await get("SELECT id FROM users WHERE id = ? AND active = 1 AND role IN ('admin', 'accueil')", Number(data.get("user")) || 0);
+  const person = await get("SELECT id, name FROM users WHERE id = ? AND active = 1 AND role IN ('admin', 'accueil')", Number(data.get("user")) || 0);
   await run("UPDATE tasks SET user_id = ? WHERE id = ?", person?.id ?? null, id);
   refresh();
-  return null;
+  return { ok: person ? `Confiée à ${person.name}.` : "Pour toute l’équipe." };
 }
 
 export async function deleteTask(id) {

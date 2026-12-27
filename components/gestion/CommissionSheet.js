@@ -17,7 +17,7 @@ const label = (r) => rateText(r.rate_type, r.rate_value);
 
 function Lines({ lines, admin, pick, past }) {
   return (
-    <div className="g-table">
+    <div className="g-table is-stack">
       <table>
         <thead><tr>{pick && <th><span className="g-hidden">Payer</span></th>}<th>Réservation</th><th>Appartement</th><th>Séjour</th><th className="is-num">Montant</th><th className="is-num">Taux</th><th className="is-num">Commission</th>{past && <th>État</th>}</tr></thead>
         <tbody>
@@ -25,13 +25,13 @@ function Lines({ lines, admin, pick, past }) {
             const extra = l.kind === "adjustment";
             return (
               <tr key={l.id} className={l.state === "cancelled" ? "is-off" : ""}>
-                {pick && <td>{l.amount > 0 ? <input type="checkbox" name="line" value={l.id} defaultChecked aria-label={`Payer ${l.ref}`} /> : <Tag>Déduite</Tag>}</td>}
-                <td>{admin ? <Link href={`/gestion/reservations/${l.booking_id}`}>{l.ref}</Link> : l.ref}{extra && <small className="g-why">{notes[l.note]}</small>}{pick && !extra && !l.guest_paid && <small className="g-why">Le client n’a pas encore réglé</small>}</td>
+                {pick && <td className="is-start">{l.amount > 0 ? <input type="checkbox" name="line" value={l.id} defaultChecked aria-label={`Payer ${l.ref}`} /> : <Tag>Déduite</Tag>}</td>}
+                <td className="is-main">{admin ? <Link href={`/gestion/reservations/${l.booking_id}`}>{l.ref}</Link> : l.ref}{extra && <small className="g-why">{notes[l.note]}</small>}{pick && !extra && !l.guest_paid && <small className="g-why">Le client n’a pas encore réglé</small>}</td>
                 <td>{l.apartment}</td>
                 <td>{day(l.check_in)}, {l.nights} n.</td>
-                <td className="is-num">{!extra && centimes(l.base)}</td>
-                <td className="is-num">{!extra && label(l)}</td>
-                <td className="is-num"><strong>{centimes(earned(l))}</strong></td>
+                <td className="is-num" data-label="Montant">{!extra && centimes(l.base)}</td>
+                <td className="is-num" data-label="Taux">{!extra && label(l)}</td>
+                <td className="is-num is-end"><strong>{centimes(earned(l))}</strong></td>
                 {past && <td>{l.state === "paid" ? `${l.amount < 0 ? "Déduite" : "Payée"}, ${day(l.paid_on)}` : l.state === "due" ? "Rien à payer" : states[l.state]}</td>}
               </tr>
             );
@@ -132,7 +132,7 @@ export default async function CommissionSheet({ personId, admin }) {
       {past.length > 0 && <Card title="Payées et annulées"><Lines lines={past} admin={admin} past /></Card>}
 
       {admin ? (
-        <Card title="Taux" note="Un changement s’applique aux prochaines réservations. Celles déjà faites gardent leur taux. La commission se calcule sur le séjour, sans le ménage.">
+        <Card side title="Taux" note="Un changement s’applique aux prochaines réservations. Celles déjà faites gardent leur taux. La commission se calcule sur le séjour, sans le ménage.">
           <ActionForm action={saveRate.bind(null, personId)} className="g-form"><Rate key={own?.updated_at} rate={own} hint={own ? undefined : `Pas de taux personnel : ${label(usual)} s’applique, le taux par défaut.`} /><Save /></ActionForm>
           {own && <ActionForm action={removeRate.bind(null, personId, null)}><button className="g-link is-danger">Retirer son taux et suivre le taux par défaut</button></ActionForm>}
           <h3>Ses taux par appartement</h3>

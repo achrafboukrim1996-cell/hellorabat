@@ -21,7 +21,7 @@ export default async function Page() {
     <>
       <Head title="Tâches" />
       <Card title="À faire" note="Les arrivées, les départs et le ménage s’ajoutent seuls à chaque réservation. Voici les deux prochaines semaines."><TaskList tasks={tasks} user={user} staff={staff} /></Card>
-      <Card title="Ajouter une tâche">
+      <Card side title="Ajouter une tâche">
         <ActionForm action={addTask} className="g-form" reset>
           <Field label="Tâche" name="title" required maxLength={200} wide />
           <Field label="Jour" name="day" type="date" defaultValue={now} required />

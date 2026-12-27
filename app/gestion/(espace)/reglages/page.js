@@ -14,7 +14,7 @@ export default async function Page() {
   return (
     <>
       <Head title="Réglages" />
-      <Card title="Coordonnées de l’agence" note="Ce qui est vide n’apparaît pas sur le site.">
+      <Card side title="Coordonnées de l’agence" note="Ce qui est vide n’apparaît pas sur le site.">
         <ActionForm action={saveAgency} className="g-form">
           <Field label="WhatsApp" name="whatsapp" type="tel" defaultValue={s.whatsapp} placeholder="06 00 00 00 00" />
           <Field label="Téléphone affiché" name="phone" type="tel" defaultValue={s.phone} />
@@ -23,13 +23,13 @@ export default async function Page() {
           <Save />
         </ActionForm>
       </Card>
-      <Card title="Liens des affiliés" note="Si un visiteur réserve dans ce délai après avoir ouvert un lien, la réservation est comptée à cette personne. Un changement vaut pour les liens ouverts à partir de maintenant.">
+      <Card side title="Liens des affiliés" note="Si un visiteur réserve dans ce délai après avoir ouvert un lien, la réservation est comptée à cette personne. Un changement vaut pour les liens ouverts à partir de maintenant.">
         <ActionForm action={saveReferralDays} className="g-form">
           <Field label="Durée, en jours" name="referral_days" type="number" min="1" max="365" defaultValue={await referralDays()} required />
           <Save />
         </ActionForm>
       </Card>
-      <Card title="E-mails"><p>{mailReady() ? "Les e-mails partent automatiquement : la confirmation au client, les réservations et les messages à l’agence, et aux affiliés l’ouverture de leur compte, leurs réservations et leurs paiements." : "L’envoi automatique n’est pas encore branché. La personne qui gère le site le fait une seule fois (SMTP_URL et MAIL_FROM dans .env.local)."}</p></Card>
+      <Card side title="E-mails"><p>{mailReady() ? "Les e-mails partent automatiquement : la confirmation au client, les réservations et les messages à l’agence, et aux affiliés l’ouverture de leur compte, leurs réservations et leurs paiements." : "L’envoi automatique n’est pas encore branché. La personne qui gère le site le fait une seule fois (SMTP_URL et MAIL_FROM dans .env.local)."}</p></Card>
     </>
   );
 }

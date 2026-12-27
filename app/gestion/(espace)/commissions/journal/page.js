@@ -28,7 +28,7 @@ export default async function Page({ searchParams }) {
       </AutoForm>
       <p className="g-note">Chaque changement est noté ici tout seul, avec son auteur. Rien ne peut être modifié ni effacé.</p>
       {rows.length === 0 ? <Empty>Rien pour l’instant.</Empty> : (
-        <div className="g-table">
+        <div className="g-table is-stack">
           <table>
             <thead><tr><th>Date</th><th>Qui</th><th>Quoi</th><th>Avant</th><th>Après</th></tr></thead>
             <tbody>
@@ -36,9 +36,9 @@ export default async function Page({ searchParams }) {
                 <tr key={r.id}>
                   <td>{moment(r.at)}</td>
                   <td>{r.author}</td>
-                  <td className="is-wrap">{r.booking_id ? <Link href={`/gestion/reservations/${r.booking_id}`}>{r.about}</Link> : r.about}</td>
-                  <td className="is-wrap">{r.before}</td>
-                  <td className="is-wrap"><strong>{r.after}</strong></td>
+                  <td className="is-wrap is-main">{r.booking_id ? <Link href={`/gestion/reservations/${r.booking_id}`}>{r.about}</Link> : r.about}</td>
+                  <td className="is-wrap" data-label="Avant">{r.before}</td>
+                  <td className="is-wrap" data-label="Après"><strong>{r.after}</strong></td>
                 </tr>
               ))}
             </tbody>

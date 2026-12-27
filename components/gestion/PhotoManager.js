@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useOptimistic, useRef, useState, useTransition } from "react";
 import { deletePhoto, orderPhotos, saveCaption } from "@/app/gestion/actions";
 import ActionForm from "./ActionForm";
+import Icon from "./Icon";
 
 // The server makes each size of a photo the first time it is asked for. Asking here, without downloading the result,
 // spares the first visitors that wait.
@@ -66,6 +67,7 @@ export default function PhotoManager({ apartmentId, photos }) {
         }}
       >
         <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,.heic,.heif" multiple disabled={Boolean(progress)} onChange={(e) => send([...e.target.files])} />
+        <Icon name="photo" />
         <strong>{progress ? `Envoi de la photo ${progress.at} sur ${progress.of}…` : "Ajouter des photos"}</strong>
         <span>Choisissez-en plusieurs à la fois, depuis le téléphone ou l’ordinateur.</span>
       </label>
@@ -78,17 +80,20 @@ export default function PhotoManager({ apartmentId, photos }) {
               <Image src={p.src} alt={p.caption.fr || `Photo ${i + 1}`} fill sizes="320px" />
               {i === 0 && <span className="g-tag">Couverture</span>}
             </div>
-            <div className="g-row">
-              <button type="button" className="g-link" disabled={i === 0} onClick={() => move(i, i - 1)} aria-label={`Avancer la photo ${i + 1}`}>← Avancer</button>
-              <button type="button" className="g-link" disabled={i === list.length - 1} onClick={() => move(i, i + 1)} aria-label={`Reculer la photo ${i + 1}`}>Reculer →</button>
-              {i > 0 && <button type="button" className="g-link" onClick={() => move(i, 0)}>Mettre en couverture</button>}
+            <div className="g-chips">
+              <button type="button" className="g-chip is-icon" disabled={i === 0} onClick={() => move(i, i - 1)} aria-label={`Avancer la photo ${i + 1}`} title="Avancer d’une place"><Icon name="back" /></button>
+              <button type="button" className="g-chip is-icon" disabled={i === list.length - 1} onClick={() => move(i, i + 1)} aria-label={`Reculer la photo ${i + 1}`} title="Reculer d’une place"><Icon name="next" /></button>
+              {i > 0 && <button type="button" className="g-chip" onClick={() => move(i, 0)}>Mettre en couverture</button>}
+              <ActionForm className="is-last" action={deletePhoto.bind(null, p.id)} ask="Supprimer cette photo ?"><button className="g-chip is-icon is-danger" aria-label={`Supprimer la photo ${i + 1}`} title="Supprimer"><Icon name="trash" /></button></ActionForm>
             </div>
-            <ActionForm action={saveCaption.bind(null, p.id)} className="g-caption">
-              <input name="fr" defaultValue={p.caption.fr} placeholder="Légende en français" aria-label={`Légende en français, photo ${i + 1}`} maxLength={200} />
-              <input name="en" defaultValue={p.caption.en} placeholder="Légende en anglais" aria-label={`Légende en anglais, photo ${i + 1}`} maxLength={200} />
-              <button className="g-link">Enregistrer la légende</button>
-            </ActionForm>
-            <ActionForm action={deletePhoto.bind(null, p.id)} ask="Supprimer cette photo ?"><button className="g-link is-danger">Supprimer</button></ActionForm>
+            <details>
+              <summary>{p.caption.fr || "Ajouter une légende"}</summary>
+              <ActionForm action={saveCaption.bind(null, p.id)} className="g-caption">
+                <input name="fr" defaultValue={p.caption.fr} placeholder="Légende en français" aria-label={`Légende en français, photo ${i + 1}`} maxLength={200} />
+                <input name="en" defaultValue={p.caption.en} placeholder="Légende en anglais" aria-label={`Légende en anglais, photo ${i + 1}`} maxLength={200} />
+                <button className="g-chip">Enregistrer la légende</button>
+              </ActionForm>
+            </details>
           </li>
         ))}
       </ul>

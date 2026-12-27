@@ -2,8 +2,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Close, Menu } from "@/components/Icons";
+import Icon from "./Icon";
 
-// A column on computers, a button that opens the whole menu on phones
+// A column on computers, a button that opens the whole menu on phones. `first` starts a new group.
 export default function Nav({ items, children }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
@@ -14,12 +16,12 @@ export default function Nav({ items, children }) {
 
   return (
     <>
-      <button type="button" className="g-menu" aria-expanded={open} aria-controls="g-panel" onClick={() => setOpen(!open)}>{open ? "Fermer" : "Menu"}{!open && waiting > 0 && <b>{waiting}</b>}</button>
+      <button type="button" className="g-menu" aria-expanded={open} aria-controls="g-panel" onClick={() => setOpen(!open)}>{!open && waiting > 0 && <b>{waiting}</b>}{open ? "Fermer" : "Menu"}{open ? <Close /> : <Menu />}</button>
       <div id="g-panel" className={open ? "g-panel is-open" : "g-panel"}>
         <nav aria-label="Menu">
           <ul className="g-nav">
             {items.map((it) => (
-              <li key={it.href}><Link href={it.href} onClick={() => setOpen(false)} aria-current={current(it.href) ? "page" : undefined}>{it.label}{it.count > 0 && <b>{it.count}</b>}</Link></li>
+              <li key={it.href} className={it.first ? "is-first" : undefined}><Link href={it.href} onClick={() => setOpen(false)} aria-current={current(it.href) ? "page" : undefined}><Icon name={it.icon} />{it.label}{it.count > 0 && <b>{it.count}</b>}</Link></li>
             ))}
           </ul>
         </nav>

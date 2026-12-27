@@ -10,7 +10,7 @@ export default async function Page() {
   return (
     <>
       <Head title="Nouvel appartement" back={{ href: "/gestion/appartements", label: "Appartements" }} />
-      <Card note="Étape 1 sur 3. Ensuite viennent les photos et le prix. Rien n’apparaît sur le site avant que vous appuyiez sur « Mettre en ligne ».">
+      <Card side title="Étape 1 sur 3" note="Ensuite viennent les photos et le prix. Rien n’apparaît sur le site avant que vous appuyiez sur « Mettre en ligne ».">
         <ActionForm action={createApartment} className="g-form">
           <Field label="Nom" name="name" required maxLength={80} />
           <Field label="Ville" name="city" defaultValue="Rabat" required maxLength={60} />

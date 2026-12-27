@@ -33,16 +33,16 @@ export default async function Page() {
         </Card>
       )}
       {others.length === 0 ? <Empty>{waiting.length ? "Aucun autre affilié pour l’instant." : "Aucun affilié pour l’instant. Ajoutez-en un, ou partagez la page « Devenir affilié » du site."}</Empty> : (
-        <div className="g-table">
+        <div className="g-table is-stack">
           <table>
             <thead><tr><th>Nom</th><th>Statut</th><th>Code</th><th className="is-num">Taux</th><th>Ville</th><th>Téléphone</th></tr></thead>
             <tbody>
               {others.map((p) => (
                 <tr key={p.id} className={p.status === "active" ? "" : "is-off"}>
-                  <td><Link href={`/gestion/affilies/${p.id}`}>{p.name}</Link></td>
-                  <td><Tag tone={p.status === "active" ? "good" : "off"}>{statuses[p.status]}</Tag></td>
-                  <td>{p.code}</td>
-                  <td className="is-num">{label(pickRate(rates, p.id))}</td>
+                  <td className="is-main"><Link href={`/gestion/affilies/${p.id}`}>{p.name}</Link></td>
+                  <td className="is-end"><Tag tone={p.status === "active" ? "good" : "off"}>{statuses[p.status]}</Tag></td>
+                  <td data-label="Code">{p.code}</td>
+                  <td className="is-num" data-label="Taux">{label(pickRate(rates, p.id))}</td>
                   <td>{p.city}</td>
                   <td>{p.phone}</td>
                 </tr>

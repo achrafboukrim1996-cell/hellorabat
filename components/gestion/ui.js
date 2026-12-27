@@ -4,29 +4,28 @@ import { decimal } from "@/lib/pricing";
 
 export const day = (date) => formatDate(date, "fr-FR", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 export const shortDay = (date) => formatDate(date, "fr-FR", { day: "numeric", month: "short" });
+export const plainDay = (date) => formatDate(date, "fr-FR", { day: "numeric", month: "short", year: "numeric" });
 export const monthName = (month) => formatDate(`${month}-01`, "fr-FR", { month: "long", year: "numeric" });
 export const moment = (iso) => new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Casablanca" }).format(new Date(iso));
 
-export function Head({ title, back, children }) {
+export function Head({ title, sub, back, children }) {
   return (
     <div className="g-head">
       <div>
         {back && <Link className="g-back" href={back.href}>← {back.label}</Link>}
         <h1>{title}</h1>
+        {sub && <p className="g-sub">{sub}</p>}
       </div>
       {children && <div className="g-head-links">{children}</div>}
     </div>
   );
 }
 
-export function Card({ title, note, children, id }) {
-  return (
-    <section className="g-card" id={id}>
-      {title && <h2>{title}</h2>}
-      {note && <p className="g-note">{note}</p>}
-      {children}
-    </section>
-  );
+// `side` puts the title next to the content on wide screens: for forms, whose fields would otherwise be far too wide
+export function Card({ title, note, side, children, id }) {
+  const head = <>{title && <h2>{title}</h2>}{note && <p className="g-note">{note}</p>}</>;
+  if (side) return <section className="g-card is-side" id={id}><div>{head}</div><div className="g-card-in">{children}</div></section>;
+  return <section className="g-card" id={id}>{head}{children}</section>;
 }
 
 export const Field = ({ label, hint, wide, ...props }) => (

@@ -1,5 +1,6 @@
 import { deleteMessage, toggleMessage } from "@/app/gestion/actions";
 import ActionForm from "@/components/gestion/ActionForm";
+import Icon from "@/components/gestion/Icon";
 import { Empty, Head, moment } from "@/components/gestion/ui";
 import { requireUser } from "@/lib/server/auth";
 import { all } from "@/lib/server/db";
@@ -8,10 +9,10 @@ import { whatsappUrl } from "@/lib/server/settings";
 export const metadata = { title: "Messages" };
 
 function Reply({ contact }) {
-  if (contact.includes("@")) return <a className="g-link" href={`mailto:${contact}`}>{contact}</a>;
+  if (contact.includes("@")) return <a className="g-chip" href={`mailto:${contact}`}><Icon name="mail" />{contact}</a>;
   const number = contact.replace(/[^\d+]/g, "").replace(/^0(?=[5-7]\d{8}$)/, "+212");
   if (number.length < 9) return contact;
-  return <><a className="g-link" href={`tel:${number}`}>{contact}</a> <a className="g-link" href={whatsappUrl(number)} target="_blank" rel="noopener noreferrer">WhatsApp</a></>;
+  return <><a className="g-chip" href={`tel:${number}`}><Icon name="phone" />{contact}</a><a className="g-chip" href={whatsappUrl(number)} target="_blank" rel="noopener noreferrer"><Icon name="whatsapp" />WhatsApp</a></>;
 }
 
 export default async function Page() {
@@ -24,12 +25,12 @@ export default async function Page() {
       <ul className="g-messages">
         {messages.map((m) => (
           <li key={m.id} className={m.read_at ? "is-read" : ""}>
-            <p><strong>{m.name}</strong> <span className="g-soft">{moment(m.created_at)}</span></p>
+            <p className="g-from"><strong>{m.name}</strong>{!m.read_at && <span className="g-hidden"> : nouveau message</span>}<span className="g-soft">{moment(m.created_at)}</span></p>
             <p className="g-quote" dir="auto">{m.body}</p>
-            <div className="g-row">
+            <div className="g-chips">
               <Reply contact={m.contact} />
-              <ActionForm action={toggleMessage.bind(null, m.id)}><button className="g-link">{m.read_at ? "Marquer non lu" : "Marquer comme lu"}</button></ActionForm>
-              {user.role === "admin" && <ActionForm action={deleteMessage.bind(null, m.id)} ask="Supprimer ce message ?"><button className="g-link is-danger">Supprimer</button></ActionForm>}
+              <ActionForm action={toggleMessage.bind(null, m.id)}><button className="g-chip">{m.read_at ? "Marquer non lu" : "Marquer comme lu"}</button></ActionForm>
+              {user.role === "admin" && <ActionForm className="is-last" action={deleteMessage.bind(null, m.id)} ask="Supprimer ce message ?"><button className="g-chip is-icon is-danger" aria-label={`Supprimer le message de ${m.name}`} title="Supprimer"><Icon name="trash" /></button></ActionForm>}
             </div>
           </li>
         ))}

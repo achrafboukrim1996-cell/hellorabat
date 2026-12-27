@@ -1,6 +1,7 @@
 import Link from "next/link";
 import ButtonLink from "@/components/ButtonLink";
 import CommissionSheet from "@/components/gestion/CommissionSheet";
+import Icon from "@/components/gestion/Icon";
 import TaskList from "@/components/gestion/TaskList";
 import { Card, Head, Tag, monthName, shortDay } from "@/components/gestion/ui";
 import { addDays, addMonths, today } from "@/lib/dates";
@@ -51,6 +52,7 @@ async function Admin({ user }) {
     all("SELECT b.id, b.guest_name, b.check_in, b.check_out, b.total, b.status, b.source, a.name AS apartment FROM bookings b JOIN apartments a ON a.id = b.apartment_id ORDER BY b.id DESC LIMIT 5"),
   ]);
   const current = months.find((m) => m.month === month) ?? { bookings: 0, nights: 0, total: 0 };
+  const best = Math.max(...months.map((m) => m.total), 1);
 
   return (
     <>
@@ -58,37 +60,39 @@ async function Admin({ user }) {
         <Link className="g-link" href="/gestion/appartements">Changer un prix</Link>
         <ButtonLink className="btn g-btn" href="/gestion/reservations/nouvelle">Nouvelle réservation</ButtonLink>
       </Head>
-      {warnings.length > 0 && <ul className="g-warnings">{warnings.map(([text, link]) => <li key={text}><Link href={link}>{text}</Link></li>)}</ul>}
+      {warnings.length > 0 && <ul className="g-warnings">{warnings.map(([text, link]) => <li key={text}><Link href={link}><span>{text}</span><Icon name="next" /></Link></li>)}</ul>}
       <dl className="g-figures">
         <div><dt>Arrivées ce mois</dt><dd>{current.bookings}</dd></div>
         <div><dt>Revenus ce mois</dt><dd>{money(current.total)}</dd></div>
         <div><dt>Reste à encaisser</dt><dd>{money(unpaid.total)}</dd></div>
         <div><dt>Commissions à payer</dt><dd>{centimes(due)}</dd></div>
       </dl>
-      {latest.length > 0 && (
-        <Card title="Dernières réservations">
-          <ul className="g-latest">
-            {latest.map((b) => (
-              <li key={b.id}><Link href={`/gestion/reservations/${b.id}`}>
-                <span><strong>{b.guest_name}</strong>{b.status === "cancelled" ? <Tag tone="off">Annulée</Tag> : b.source === "site" && <Tag tone="good">Site</Tag>}</span>
-                <span>{b.apartment}, du {shortDay(b.check_in)} au {shortDay(b.check_out)}</span>
-                <strong>{money(b.total)}</strong>
-              </Link></li>
-            ))}
-          </ul>
-        </Card>
-      )}
-      <Card title="À faire"><TaskList tasks={tasks} user={user} staff={staff} empty="Rien à faire aujourd’hui." /></Card>
+      <div className="g-cols">
+        <Card title="À faire"><TaskList tasks={tasks} user={user} staff={staff} empty="Rien à faire aujourd’hui." /></Card>
+        {latest.length > 0 && (
+          <Card title="Dernières réservations">
+            <ul className="g-latest">
+              {latest.map((b) => (
+                <li key={b.id}><Link href={`/gestion/reservations/${b.id}`}>
+                  <span><strong>{b.guest_name}</strong>{b.status === "cancelled" ? <Tag tone="off">Annulée</Tag> : b.source === "site" && <Tag>Site</Tag>}</span>
+                  <span>{b.apartment}, du {shortDay(b.check_in)} au {shortDay(b.check_out)}</span>
+                  <strong>{money(b.total)}</strong>
+                </Link></li>
+              ))}
+            </ul>
+          </Card>
+        )}
+      </div>
       <Card title="Revenus" note="Par mois d’arrivée, réservations annulées non comprises.">
         {months.length ? (
-          <div className="g-table">
+          <div className="g-table is-stack">
             <table>
               <thead><tr><th>Mois</th><th className="is-num">Réservations</th><th className="is-num">Nuits</th><th className="is-num">Total</th><th className="is-num">Encaissé</th><th className="is-num">Commissions</th></tr></thead>
               <tbody>
                 {months.map((m) => (
                   <tr key={m.month}>
-                    <td><Link href={`/gestion/reservations?mois=${m.month}`}>{monthName(m.month)}</Link></td><td className="is-num">{m.bookings}</td><td className="is-num">{m.nights}</td>
-                    <td className="is-num"><strong>{money(m.total)}</strong></td><td className="is-num">{money(m.paid)}</td><td className="is-num">{centimes(m.commission)}</td>
+                    <td className="is-main"><Link href={`/gestion/reservations?mois=${m.month}`}>{monthName(m.month)}</Link></td><td className="is-num" data-label="Réservations">{m.bookings}</td><td className="is-num" data-label="Nuits">{m.nights}</td>
+                    <td className="is-num is-end"><strong>{money(m.total)}</strong><i className="g-part" style={{ "--part": m.total / best }} aria-hidden="true" /></td><td className="is-num" data-label="Encaissé">{money(m.paid)}</td><td className="is-num" data-label="Commissions">{centimes(m.commission)}</td>
                   </tr>
                 ))}
               </tbody>

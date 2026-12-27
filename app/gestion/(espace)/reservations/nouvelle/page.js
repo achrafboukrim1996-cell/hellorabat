@@ -21,7 +21,7 @@ export default async function Page({ searchParams }) {
   return (
     <>
       <Head title="Nouvelle réservation" back={{ href: "/gestion/reservations", label: "Réservations" }} />
-      <Card note={`Le prix se calcule tout seul et les nuits sont bloquées aussitôt.${admin ? "" : " La réservation est inscrite à votre nom."}`}>
+      <Card side title="Le séjour et le client" note={`Le prix se calcule tout seul et les nuits sont bloquées aussitôt.${admin ? "" : " La réservation est inscrite à votre nom."}`}>
         <ActionForm action={addBooking} className="g-form">
           <Select label="Appartement" name="apartment" defaultValue={q.appartement} options={open.map((a) => [a.id, `${a.name}, ${a.capacity} pers., ${a.price ? `${money(a.price)} la nuit` : "sans prix"}`])} />
           <Field label="Voyageurs" name="guests" type="number" min="1" max="30" defaultValue="2" required />

@@ -33,15 +33,15 @@ export default async function Page({ params }) {
       <Head title={p.name} back={{ href: "/gestion/affilies", label: "Affiliés" }}>
         {p.code && <Link className="g-link" href={`/gestion/commissions/${p.id}`}>Taux et commissions</Link>}
       </Head>
-      <Card title={<>{statuses[p.status]}{p.email && !p.email_verified_at && <Tag>E-mail pas encore confirmé</Tag>}</>} note={`${explain[p.status]}${told && p.status !== "active" ? " Dès que le compte est actif, un e-mail lui donne son lien." : ""}`}>
+      <Card side title={<>{statuses[p.status]}{p.email && !p.email_verified_at && <Tag>E-mail pas encore confirmé</Tag>}</>} note={`${explain[p.status]}${told && p.status !== "active" ? " Dès que le compte est actif, un e-mail lui donne son lien." : ""}`}>
         <AffiliateButtons person={p} />
       </Card>
       {p.status === "active" && (
-        <Card title="Son lien" note={`Code ${p.code}, taux ${rateText(rate.rate_type, rate.rate_value)}, lien ouvert ${clicks} fois.${rate.rate_value ? "" : " Ouvrez « Taux et commissions » pour régler son taux."}`}>
+        <Card side title="Son lien" note={`Code ${p.code}, taux ${rateText(rate.rate_type, rate.rate_value)}, lien ouvert ${clicks} fois.${rate.rate_value ? "" : " Ouvrez « Taux et commissions » pour régler son taux."}`}>
           <p className="g-copy"><code>{link}</code> <CopyButton text={link} /></p>
         </Card>
       )}
-      <Card title="Fiche">
+      <Card side title="Fiche">
         <ActionForm action={savePerson.bind(null, p.id)} className="g-form">
           <Field label="Nom" name="name" defaultValue={p.name} required maxLength={80} />
           <Select label="Rôle" name="role" defaultValue="courtier" options={Object.entries(roles)} hint="Un autre rôle place cette personne dans l’équipe." />
@@ -53,12 +53,12 @@ export default async function Page({ params }) {
         </ActionForm>
       </Card>
       {p.email && (
-        <Card title="Mot de passe" note="L’ancien ne fonctionnera plus.">
+        <Card side title="Mot de passe" note="L’ancien ne fonctionnera plus.">
           <ActionForm action={resetPassword.bind(null, p.id)} ask={`Créer un nouveau mot de passe pour ${p.name} ?`}><button className="g-link">Créer un nouveau mot de passe</button></ActionForm>
         </Card>
       )}
       {changes.length > 0 && (
-        <Card title="Changements de statut">
+        <Card side title="Changements de statut">
           <ul className="g-plain">
             {changes.map((c, i) => <li key={i}><span>{c.old_value ? `${statuses[c.old_value]} → ${statuses[c.new_value]}` : c.new_value === "pending" ? "Demande envoyée" : `Ajouté, ${statuses[c.new_value].toLowerCase()}`}</span><span className="g-soft">{moment(c.at)}, {c.author}</span></li>)}
           </ul>

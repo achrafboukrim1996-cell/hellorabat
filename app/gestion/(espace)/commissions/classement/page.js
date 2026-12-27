@@ -35,18 +35,18 @@ export default async function Page({ searchParams }) {
       </dl>
       <p className="g-note">Le chiffre d’affaires est le prix des séjours, sans le ménage. Un séjour compte dans le mois du départ, une ouverture de lien le jour où elle a lieu.</p>
       {people.length === 0 ? <Empty>Personne à classer.</Empty> : (
-        <div className="g-table g-rank">
+        <div className="g-table g-rank is-stack">
           <table>
             <thead><tr><th className="is-num">Rang</th><th>Nom</th><th className="is-num">Chiffre d’affaires</th><th className="is-num">Réservations</th><th className="is-num">Commissions</th><th className="is-num">Ouvertures du lien</th></tr></thead>
             <tbody>
               {people.map((p) => (
                 <tr key={p.id} className={p.active ? "" : "is-off"}>
-                  <td className="is-num">{p.rank ? <strong>{p.rank}</strong> : "–"}</td>
-                  <td><Link href={`/gestion/commissions/${p.id}`}>{p.name}</Link>{!p.active && <Tag tone="off">Inactif</Tag>}<small className="g-why">{roles[p.role]}</small></td>
-                  <td className="is-num"><strong>{centimes(p.turnover)}</strong><i className="g-part" style={{ "--part": p.turnover / best }} aria-hidden="true" /></td>
-                  <td className="is-num">{p.count}</td>
-                  <td className="is-num">{centimes(p.commissions)}</td>
-                  <td className="is-num">{p.clicks}</td>
+                  <td className="is-num is-start">{p.rank ? <strong>{p.rank}</strong> : "–"}</td>
+                  <td className="is-main"><Link href={`/gestion/commissions/${p.id}`}>{p.name}</Link>{!p.active && <Tag tone="off">Inactif</Tag>}<small className="g-why">{roles[p.role]}</small></td>
+                  <td className="is-num is-end"><strong>{centimes(p.turnover)}</strong><i className="g-part" style={{ "--part": p.turnover / best }} aria-hidden="true" /></td>
+                  <td className="is-num" data-label="Réservations">{p.count}</td>
+                  <td className="is-num" data-label="Commissions">{centimes(p.commissions)}</td>
+                  <td className="is-num" data-label="Ouvertures du lien">{p.clicks}</td>
                 </tr>
               ))}
             </tbody>

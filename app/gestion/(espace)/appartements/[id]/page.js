@@ -28,7 +28,7 @@ function Infos({ a }) {
   return (
     <>
       <ActionForm action={saveInfo.bind(null, a.id)} save="Enregistrer">
-        <Card>
+        <Card side title="Nom et adresse">
           <div className="g-form">
             <Field label="Nom" name="name" defaultValue={a.name} required maxLength={80} wide />
             <Field label="Ville" name="city" defaultValue={a.city} required maxLength={60} />
@@ -37,7 +37,7 @@ function Infos({ a }) {
             <Field label="Position sur la carte" name="place" defaultValue={a.lat === null ? "" : `${a.lat}, ${a.lng}`} placeholder="https://maps.app.goo.gl/…" hint="Collez le lien Google Maps de l’immeuble (Partager, puis Copier le lien)." wide />
           </div>
         </Card>
-        <Card title="Capacité">
+        <Card side title="Capacité">
           <div className="g-form is-tight">
             {number("Voyageurs", "capacity", 30)}{number("Chambres (0 pour un studio)", "bedrooms")}{number("Lits doubles", "beds_double")}{number("Lits simples", "beds_single")}{number("Canapés convertibles", "beds_sofa")}{number("Salles de bain", "bathrooms")}
             <Field label="Étage (0 pour le rez-de-chaussée)" name="floor" type="number" min="0" max="60" defaultValue={a.floor ?? ""} />
@@ -45,7 +45,7 @@ function Infos({ a }) {
             <Field label="Départ avant" name="check_out" defaultValue={a.check_out} placeholder="11 h" maxLength={20} />
           </div>
         </Card>
-        <Card title="Description" note="Le français suffit pour commencer. Sans traduction, les visiteurs étrangers voient le texte anglais, sinon le texte français.">
+        <Card side title="Description" note="Le français suffit pour commencer. Sans traduction, les visiteurs étrangers voient le texte anglais, sinon le texte français.">
           <div className="g-form">
             <Area label="Français" name="description_fr" defaultValue={a.description.fr} maxLength={4000} />
           </div>
@@ -58,9 +58,9 @@ function Infos({ a }) {
             </div>
           </details>
         </Card>
-        <Card title="Équipements et règles">{checks("Compris", "amenities")}{checks("Règles", "rules")}</Card>
+        <Card side title="Équipements et règles">{checks("Compris", "amenities")}{checks("Règles", "rules")}</Card>
       </ActionForm>
-      <Card title="Supprimer" note="Un appartement qui a déjà eu des réservations ou un taux de commission est archivé, pour garder vos comptes.">
+      <Card side title="Supprimer" note="Un appartement qui a déjà eu des réservations ou un taux de commission est archivé, pour garder vos comptes.">
         <ActionForm action={deleteApartment.bind(null, a.id)} ask={`Supprimer ${a.name} ?`}><button className="g-link is-danger">Supprimer cet appartement</button></ActionForm>
       </Card>
     </>
@@ -71,7 +71,7 @@ function Prices({ a }) {
   const amount = (label, name, hint) => <Field label={label} name={name} inputMode="numeric" defaultValue={a[name] ?? ""} hint={hint} />;
   return (
     <>
-      <Card title="Prix de base" note="En dirhams, sans centimes.">
+      <Card side title="Prix de base" note="En dirhams, sans centimes.">
         <ActionForm action={savePrices.bind(null, a.id)} className="g-form">
           {amount("Prix par nuit", "price")}
           {amount("Nuits du vendredi et du samedi", "price_weekend", "Vide : le même prix que les autres nuits.")}
@@ -81,7 +81,7 @@ function Prices({ a }) {
           <Save />
         </ActionForm>
       </Card>
-      <Card title="Prix par période" note="Pour l’été, les fêtes ou un événement. Si deux périodes se croisent, la dernière ajoutée s’applique.">
+      <Card side title="Prix par période" note="Pour l’été, les fêtes ou un événement. Si deux périodes se croisent, la dernière ajoutée s’applique.">
         {a.seasons.length > 0 && (
           <ul className="g-plain">
             {a.seasons.map((s) => (
@@ -110,7 +110,7 @@ async function Dates({ a }) {
   const feed = `${await publicAddress()}/api/calendrier/${a.ical_token}.ics`;
   return (
     <>
-      <Card title="Bloquer des dates" note="Pour des travaux, un séjour personnel ou une réservation prise ailleurs.">
+      <Card side title="Bloquer des dates" note="Pour des travaux, un séjour personnel ou une réservation prise ailleurs.">
         {blocks.length > 0 && (
           <ul className="g-plain">
             {blocks.map((b) => (
@@ -125,11 +125,11 @@ async function Dates({ a }) {
           <Save>Bloquer</Save>
         </ActionForm>
       </Card>
-      <Card title="D’Airbnb vers le site" note="Dans Airbnb : Calendrier, Disponibilité, Connecter des calendriers, Exporter. Collez le lien ici. Il est relu tous les quarts d’heure et avant chaque réservation.">
+      <Card side title="D’Airbnb vers le site" note="Dans Airbnb : Calendrier, Disponibilité, Connecter des calendriers, Exporter. Collez le lien ici. Il est relu tous les quarts d’heure et avant chaque réservation.">
         <ActionForm action={saveIcal.bind(null, a.id)} className="g-form"><Field label="Lien du calendrier Airbnb" name="ical_url" type="url" defaultValue={a.ical_url} placeholder="https://www.airbnb.com/calendar/ical/…" wide /><Save /></ActionForm>
         {a.ical_url && a.ical_synced_at && <p className="g-note">{a.ical_error ? `Problème au dernier essai : ${a.ical_error}.` : "Calendrier lu correctement."} {moment(a.ical_synced_at)}</p>}
       </Card>
-      <Card title="Du site vers Airbnb" note="Dans Airbnb, au même endroit, choisissez Importer et collez ce lien. Airbnb le relit toutes les quelques heures.">
+      <Card side title="Du site vers Airbnb" note="Dans Airbnb, au même endroit, choisissez Importer et collez ce lien. Airbnb le relit toutes les quelques heures.">
         <p className="g-copy"><code>{feed}</code> <CopyButton text={feed} /></p>
       </Card>
     </>
@@ -147,7 +147,7 @@ function Publish({ a }) {
     <section className="g-card g-publish">
       <div>
         <h2>Pas encore sur le site</h2>
-        <ol>{steps.map(([tab, label, done]) => <li key={tab} className={done ? "is-done" : ""}><Link href={`?onglet=${tab}`}>{label}</Link>{done && <span> : fait</span>}</li>)}</ol>
+        <ol>{steps.map(([tab, label, done]) => <li key={tab} className={done ? "is-done" : ""}><Link href={`?onglet=${tab}`}>{label}</Link>{done && <span className="g-hidden"> : fait</span>}</li>)}</ol>
       </div>
       <ActionForm action={setStatus.bind(null, a.id, "online")} ask={a.price ? "" : "Sans prix, les visiteurs ne pourront pas réserver en ligne. Mettre en ligne quand même ?"}><button className="btn g-btn">Mettre en ligne</button></ActionForm>
     </section>

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import Icon from "@/components/gestion/Icon";
+import ShowToday from "@/components/gestion/ShowToday";
 import { Empty, Head, monthName, shortDay } from "@/components/gestion/ui";
 import { addDays, addMonths, daysInMonth, formatDate, nightsBetween, today, weekday } from "@/lib/dates";
 import { toRanges } from "@/lib/server/apartments";
@@ -37,20 +39,21 @@ export default async function Page({ searchParams }) {
   return (
     <>
       <Head title={monthName(month)}>
-        <Link className="g-link" href={go(-1)}>← Mois précédent</Link>
+        <Link className="g-link is-icon" href={go(-1)} aria-label="Mois précédent" title="Mois précédent"><Icon name="back" /></Link>
         <Link className="g-link" href="/gestion/planning">Aujourd’hui</Link>
-        <Link className="g-link" href={go(1)}>Mois suivant →</Link>
+        <Link className="g-link is-icon" href={go(1)} aria-label="Mois suivant" title="Mois suivant"><Icon name="next" /></Link>
       </Head>
       {apartments.length === 0 ? <Empty>Aucun appartement.</Empty> : (
         <div className="g-plan" tabIndex={0} role="region" aria-label="Planning du mois" style={{ "--days": count }}>
           <div className="g-plan-row is-head">
             <span className="g-plan-name" />
+            <ShowToday key={month} />
             {days.map((d, i) => <span key={d} style={{ gridColumn: i + 2 }} className={[d === now && "is-now", weekday(d) > 4 && "is-weekend"].filter(Boolean).join(" ")}>{formatDate(d, "fr-FR", { weekday: "narrow" })}<b>{i + 1}</b></span>)}
           </div>
           {apartments.map((a) => (
             <div key={a.id} className="g-plan-row">
               <strong className="g-plan-name">{a.name}</strong>
-              {days.map((d, i) => <i key={d} style={{ gridColumn: i + 2 }} className={d === now ? "is-now" : undefined}>{books && d >= now && <Link prefetch={false} tabIndex={-1} aria-hidden="true" title={`${a.name}, réserver à partir du ${shortDay(d)}`} href={`/gestion/reservations/nouvelle?appartement=${a.id}&arrivee=${d}`} />}</i>)}
+              {days.map((d, i) => <i key={d} style={{ gridColumn: i + 2 }} className={d === now ? "is-now" : weekday(d) > 4 ? "is-weekend" : undefined}>{books && d >= now && <Link prefetch={false} tabIndex={-1} aria-hidden="true" title={`${a.name}, réserver à partir du ${shortDay(d)}`} href={`/gestion/reservations/nouvelle?appartement=${a.id}&arrivee=${d}`} />}</i>)}
               {barsOf(a.id).map((b) => {
                 const from = b.start < first ? first : b.start;
                 const to = b.stop > end ? end : b.stop;

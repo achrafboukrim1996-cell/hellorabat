@@ -13,7 +13,7 @@ export default async function Page() {
   return (
     <>
       <Head title="Nouvel affilié" back={{ href: "/gestion/affilies", label: "Affiliés" }} />
-      <Card note="Il est validé tout de suite.">
+      <Card side title="Sa fiche" note="Il est validé tout de suite.">
         <ActionForm action={createPerson} className="g-form" reset>
           <input type="hidden" name="role" value="courtier" />
           <Field label="Nom" name="name" required maxLength={80} />

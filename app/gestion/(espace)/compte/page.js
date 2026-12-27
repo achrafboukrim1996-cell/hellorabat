@@ -10,7 +10,7 @@ export default async function Page() {
   return (
     <>
       <Head title="Mon compte" />
-      <Card title="Changer de mot de passe">
+      <Card side title="Changer de mot de passe">
         <ActionForm action={changePassword} className="g-form" reset>
           <Field label="Mot de passe actuel" name="current" type="password" autoComplete="current-password" required />
           <Field label="Nouveau mot de passe" name="next" type="password" autoComplete="new-password" minLength={10} hint="Au moins 10 caractères." required />

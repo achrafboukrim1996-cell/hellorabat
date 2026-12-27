@@ -4,7 +4,8 @@ import CopyButton from "./CopyButton";
 
 // Every form of the team area. `ask` asks for confirmation first, `reset` empties the form once it is saved,
 // `save` is the label of a button that stays in view with the answer next to it, for long forms.
-export default function ActionForm({ action, ask, reset, save, className = "", children }) {
+// `auto` saves as soon as a value changes.
+export default function ActionForm({ action, ask, reset, save, auto, className = "", children }) {
   const [state, run, pending] = useActionState(action, null);
   const form = useRef(null);
 
@@ -14,7 +15,7 @@ export default function ActionForm({ action, ask, reset, save, className = "", c
 
   function submit(e) {
     e.preventDefault();
-    if (pending || (ask && !window.confirm(ask))) return;
+    if ((pending && !auto) || (ask && !window.confirm(ask))) return;
     const data = new FormData(e.currentTarget);
     startTransition(() => run(data));
   }
@@ -32,7 +33,7 @@ export default function ActionForm({ action, ask, reset, save, className = "", c
   );
 
   return (
-    <form ref={form} className={className} onSubmit={submit} aria-busy={pending}>
+    <form ref={form} className={className} onSubmit={submit} onChange={auto ? (e) => e.currentTarget.requestSubmit() : undefined} aria-busy={pending}>
       {children}
       {save ? <div className="g-bar"><button className="btn g-btn">{save}</button>{answer}</div> : answer}
     </form>

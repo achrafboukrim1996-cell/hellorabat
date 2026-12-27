@@ -12,14 +12,14 @@ export default async function Page() {
   return (
     <>
       <Head title="Équipe"><ButtonLink className="btn g-btn" href="/gestion/equipe/nouveau">Ajouter une personne</ButtonLink></Head>
-      <div className="g-table">
+      <div className="g-table is-stack">
         <table>
           <thead><tr><th>Nom</th><th>Rôle</th><th>E-mail</th><th>Téléphone</th></tr></thead>
           <tbody>
             {people.map((p) => (
               <tr key={p.id} className={p.active ? "" : "is-off"}>
-                <td><Link href={`/gestion/equipe/${p.id}`}>{p.name}</Link>{!p.active && <Tag tone="off">Accès coupé</Tag>}</td>
-                <td>{roles[p.role]}</td>
+                <td className="is-main"><Link href={`/gestion/equipe/${p.id}`}>{p.name}</Link>{!p.active && <Tag tone="off">Accès coupé</Tag>}</td>
+                <td className="is-end">{roles[p.role]}</td>
                 <td>{p.email ?? "Sans accès"}</td>
                 <td>{p.phone}</td>
               </tr>
