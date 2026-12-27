@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./PageLink";
 import { href } from "@/lib/routes";
 import { whatsappUrl } from "@/lib/server/settings";
 import { maker, site } from "@/lib/site";

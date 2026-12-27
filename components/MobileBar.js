@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "./PageLink";
 import { useEffect, useState } from "react";
 
 // Phones only: keeps "book" within reach once the booking form has scrolled away.

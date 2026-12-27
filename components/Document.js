@@ -27,7 +27,7 @@ export default async function Document({ lang, children }) {
   const strip = apartments.slice(0, 8).map((a) => ({ title: a.name, photo: a.photos[0].src, href: href(lang, `/appartements/${a.slug}`) }));
 
   return (
-    <html lang={lang} dir={t.dir} className={`${sans.variable} ${arabic.variable}`} data-scroll-behavior="smooth">
+    <html lang={lang} dir={t.dir} className={`${sans} ${arabic}`} data-scroll-behavior="smooth">
       <body>
         <a className="skip" href="#contenu">{t.nav.skip}</a>
         <Header lang={lang} t={t.nav} links={links} account={account} strip={strip} languages={languageList} whatsapp={whatsapp} currency={currency?.code} />

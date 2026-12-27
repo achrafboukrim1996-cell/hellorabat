@@ -7,7 +7,7 @@ export const metadata = { title: { default: "Gestion | HelloRabat", template: "%
 
 export default function GestionLayout({ children }) {
   return (
-    <html lang="fr" className={sans.variable}>
+    <html lang="fr" className={sans}>
       <body className="g">{children}</body>
     </html>
   );

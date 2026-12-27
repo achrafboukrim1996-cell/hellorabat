@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { getDict } from "@/lib/i18n";
 import { photos } from "@/lib/photos";
 import { href } from "@/lib/routes";
@@ -8,6 +7,7 @@ import ApartmentCard from "../ApartmentCard";
 import BookingBar from "../booking/BookingBar";
 import Hero from "../Hero";
 import MobileBar from "../MobileBar";
+import Link from "../PageLink";
 import { AreaWalks, Closing, Faq, Values } from "../Sections";
 
 export default async function HomePage({ lang }) {

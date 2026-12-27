@@ -3,7 +3,11 @@ const nextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ["nodemailer", "heic-decode", "pdfkit"],
   // The host stops the site when nobody visits it: a page is loaded when it is asked for, so the site starts again faster
-  experimental: { preloadEntriesOnStart: false },
+  experimental: {
+    preloadEntriesOnStart: false,
+    inlineCss: true, // the styles come inside the page: the first image shows one round trip earlier
+    staleTimes: { static: 30 }, // a page prepared for a click (PageLink) is asked for again after 30 seconds: prices and dates stay right
+  },
   images: {
     qualities: [75],
     // Few sizes: each one is made by the server the first time it is asked for

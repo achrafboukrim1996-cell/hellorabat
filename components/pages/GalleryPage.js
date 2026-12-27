@@ -1,9 +1,9 @@
-import Link from "next/link";
 import { placeOf } from "@/lib/facts";
 import { getDict } from "@/lib/i18n";
 import { href } from "@/lib/routes";
 import { inLang, publicApartments } from "@/lib/server/apartments";
 import Photo from "../Photo";
+import Link from "../PageLink";
 
 const SHOWN = 6; // photos per apartment, the rest is on its own page
 const ROW = 3.3; // a good row is about this many times wider than high

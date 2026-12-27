@@ -1,9 +1,12 @@
 /* The giant "Hello Rabat" behind the tower: the narrow cut of Instrument Sans, reduced to the eight letters of these two
    words (lib/type/hello-rabat.woff2). Written here in full so the title never shows for a moment in another font. */
 @font-face { font-family: "Hello Rabat"; font-weight: 500; src: url("data:font/woff2;base64,d09GMgABAAAAAAVIABAAAAAACiAAAATuAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGhwbgXYcKAZgP1NUQVRaAGwRCAqFPIQ8CxYAATYCJAMoBCAFhggHIAwHG3QIyAQeeNy090OgJakLnQlpuzkVEaRiEnbqcOrCzsy+/89+M2Onc0jQVEODGrn/+/uoTcwiyUKcZfEomsxC20Jb6gs171Gb4wxcRGCzE6v2eG4hAojAkRSrLLBg2Uo4gr5fYxX5KBVVDW6iZgbNOcig+uQHjN7p0aU5S+HJiIrdrHAmmkEBagh+0wI92LCC/B/65L/yvyNzJfleU+XfieiXv8p/zvV/ER5lKf8ECJqyoWD5ZwGFPUuKgmBIxz6uvsMmFZAVXkZcSJ9UyCApEIjFVvkXgrAsTGqsYU2GdXEw+Uwz9z5xp/hVg1EJKB1K/fl40ccasZmNeDGo5hNTb/c0NTdV8jAOTMuz0jZZY3lb9AGn0b3ifyWkyFEBKoEMUMLxOzah7DNiTogI2Gd8whSRiElzcEYkorCCJGxYKi8rkr7AVkRMDYpo8evzJCKO+kpOwgqyLwEV+dU4YhieclBDG0OMMsM8ZmbZ94jBZ+VX8h55s7xUXizPlWfL0/kbbeYLhJREK40mJeBILPAa5EWaz7gqiBHPNEAS5wzq5l1JanJSYsRKNSYqRtWtkeqQbtUgo6vr3rFIIuB3Bl97jUNffVXThB58Qxz2uqapepfeGXnuhUKzHHajFrgf7bA39OBrKIdekOoOvC4Oe6Peh/vu+zn0Bj34mPCc//xg4PUVyWhWXUm67A09+NprbIrXWRN4lUNf8wRej6K8QQecToTQN83Vg49l66++mpwGfhC+6SFLesD6XwuLTz30Gj14VTKnX94lIikO7R9Kb3xw64MUh/pCD4b6QpUXxDbFUhw6q8C31egqcBk93q2FbfXNeTurd+3aWZm3/fAbn/MPvuYnpnR3StiqlR+nr4he21bd2lFXUd1Q5Uisq3jBnl9Y4dq+o/7F/Vx1retjo7Kz9qZnH7ZWq3rvWyx2Z9WuPe4Zd6hnp/+2ym3OvMrCVcut7Wv3ry2pbTSc3QP9RpfhdHYP9BtdvGzf0VK8cU9r++Y97mLXtuqdq5e8YVG2NRU/3j6wzrNxszEw0Ld5YNOq5SJ3eIOnj12hnhDv2gvcFZv2aWra5HeXFbjcZZv8TU0b93FXuOqzz090F3Xn9jmN3L7uokT39ey1l5YVFX3RvS4q/ensyBVtNad9+sb99dQDzfhu8vZ9ckt/dMFv4RbLl2j6QPv34Fs/7Fn1gnzx/7dsLsvbgKGBa/xs1zqzzSdf/D9gczXNcU38RfFe9cBXT2K1eJZd4iKyeZFd4h6yRQZ6l2SHg9N5CKMaGwepz5UobuxGadWO9cfFmXe7oER47QpRosZuoY3fm1Vvu5Xd3G+3UcChtii2U7dIRKBRAvZIItiqitats8cRR5KUCDqNkrrfz7UxzyyDzFGLySAzTDJMOfPMMcIocywzygiNx9mT+JnFZ7hPMs4EpnmSEUzgR00WWGY3BgbLDLPEJAuYoHey/JUZnMyzxDgGzVTRQC171WSJFbqqJu1SOi0LaN2MKi8tcSLIfAd5OMndhrsYZwyT+dtmWKabXJzswp357KQ3ULmJZti+SlwyVG3nH8fPDIMssSQd2MmB0Q54VRfYr+jYIv7LHOSTSz75OHAzwSgODeUWllCaAhomq6X4KwmFD6/266qrOs7kcr6fIZwMN4vOho71DCaJ+maWNdP630lsupdsYA2buXcLedTN6gk=") format("woff2"); }
+/* The one Arabic word of the other languages, the link to that version (lib/type/arabic-word.woff2) */
+@font-face { font-family: "Arabic word"; font-weight: 400; src: url("data:font/woff2;base64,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") format("woff2"); }
 
 /* ---------- base ---------- */
 :root {
+  --font-sans: var(--font-latin-ext), var(--font-latin);
   --ink: #111;
   --muted: #626262;
   --subtle: #757575;
@@ -119,7 +122,7 @@ input[type="checkbox"]:checked { border-color: var(--ink); background: var(--ink
 .langs-list ul + p { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 14px; }
 .langs-list a, .langs-list button { transition: background-color .15s; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 44px; padding-inline: 12px; font-size: 15px; text-align: start; }
 .langs-list small { margin-inline-start: 4px; color: var(--muted); font-size: inherit; font-weight: 400; }
-.langs-list a[lang="ar"] { font-family: var(--font-arabic), sans-serif; }
+.langs-list a[lang="ar"] { font-family: "Arabic word", sans-serif; }
 .langs-list a:hover, .langs-list button:hover { background: var(--soft); }
 .langs-list a[aria-current], .langs-list button[aria-pressed="true"] { font-weight: 600; }
 .langs-list svg { width: 16px; height: 16px; }
@@ -204,10 +207,13 @@ input[type="checkbox"]:checked { border-color: var(--ink); background: var(--ink
     --title-y: calc(var(--base) - var(--rise) * var(--fs));
   }
   .hero-img { -webkit-mask-image: linear-gradient(transparent, #000 40px); mask-image: linear-gradient(transparent, #000 40px); }
+  /* the same photo once more, cut along the outline of the tower and columns */
   .hero-front {
     display: block;
-    background: url("/images/hero/tour-hassan-avant.webp") 0 0 / 100% 100% no-repeat;
-    background-image: image-set(url("/images/hero/tour-hassan-avant.avif") type("image/avif"), url("/images/hero/tour-hassan-avant.webp") type("image/webp"));
+    background: url("/images/hero/tour-hassan.webp") 0 0 / 100% auto no-repeat;
+    background-image: image-set(url("/images/hero/tour-hassan.avif") type("image/avif"), url("/images/hero/tour-hassan.webp") type("image/webp"));
+    -webkit-mask: url("/images/hero/tour-hassan-contour.webp") 0 0 / 100% 100% no-repeat;
+    mask: url("/images/hero/tour-hassan-contour.webp") 0 0 / 100% 100% no-repeat;
   }
   .hero-veil { height: 60%; }
   .hero-floor { height: calc(var(--h) - var(--base) - 24px); }
@@ -773,7 +779,7 @@ input[type="checkbox"]:checked { border-color: var(--ink); background: var(--ink
 .footer-end { display: grid; gap: 16px; margin-top: 48px; padding-top: 24px; border-top: 1px solid rgb(255 255 255 / .18); color: rgb(255 255 255 / .72); font-size: 14px; }
 .footer-end p, .footer-end ul { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 22px; }
 .footer-end a { display: inline-block; padding-block: 5px; }
-.footer-end a[lang="ar"] { font-family: var(--font-arabic), sans-serif; }
+.footer-end a[lang="ar"] { font-family: "Arabic word", sans-serif; }
 .footer-end [aria-current] { color: #fff; border-bottom: 1px solid currentColor; }
 .footer-end a[aria-current]:hover { text-decoration: none; }
 .footer-by { margin-top: 14px; color: rgb(255 255 255 / .72); font-size: 14px; }

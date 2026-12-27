@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./PageLink";
 import { labelled, plural } from "@/lib/booking";
 import { priceIn } from "@/lib/currency";
 import { facts, placeOf } from "@/lib/facts";

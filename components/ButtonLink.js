@@ -1,5 +1,6 @@
 "use client";
-import Link, { useLinkStatus } from "next/link";
+import { useLinkStatus } from "next/link";
+import Link from "./PageLink";
 
 function Going() {
   return useLinkStatus().pending && <i className="going" aria-hidden="true" />;

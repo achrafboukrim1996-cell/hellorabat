@@ -1,6 +1,6 @@
 "use client";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "./PageLink";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { CURRENCY_COOKIE, symbols } from "@/lib/currency";
@@ -122,7 +122,7 @@ export default function Header({ lang, t, links, account, strip, languages, what
           ))}
         </ul>
         <ul className="menu-links">
-          {[...links, account].map((l) => <li key={l.href}><Link href={l.href} prefetch={l === account ? false : undefined} className="t-heading" onClick={closeMenu}>{l.label}</Link></li>)}
+          {[...links, account].map((l) => <li key={l.href}><Link href={l.href} prefetch={l !== account} className="t-heading" onClick={closeMenu}>{l.label}</Link></li>)}
         </ul>
       </dialog>
     </header>

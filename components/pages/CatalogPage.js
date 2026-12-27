@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { after } from "next/server";
 import { departureOf, fromQuery, plural, toQuery } from "@/lib/booking";
 import { converted, symbols } from "@/lib/currency";
@@ -10,6 +9,7 @@ import { busyApartments, publicApartments, syncIcal } from "@/lib/server/apartme
 import { visitorCurrency } from "@/lib/server/currency";
 import ApartmentCard from "../ApartmentCard";
 import BookingBar from "../booking/BookingBar";
+import Link from "../PageLink";
 
 const unique = (values) => [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
 

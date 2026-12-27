@@ -1,3 +1,5 @@
+Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter), files inter-latin and inter-latin-ext
+Copyright 2017 IBM Corp., with Reserved Font Name "Plex", file arabic-word
 Copyright 2022 The Instrument Sans Project Authors (https://github.com/Instrument/instrument-sans)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

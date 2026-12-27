@@ -8,7 +8,7 @@ export const metadata = { title: "404 | HelloRabat", robots: { index: false } };
 
 export default function NotFound() {
   return (
-    <html lang="fr" className={sans.variable}>
+    <html lang="fr" className={sans}>
       <body className="missing">
         <header><Link href="/" aria-label={getDict("fr").nav.home}><Logo /></Link></header>
         <main>
