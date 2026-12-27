@@ -1,4 +1,4 @@
-import { arabic, hero, sans } from "@/lib/fonts";
+import { arabic, sans } from "@/lib/fonts";
 import { getDict, languageList } from "@/lib/i18n";
 import { href } from "@/lib/routes";
 import { currentAffiliate, currentClient, currentUser } from "@/lib/server/auth";
@@ -25,10 +25,9 @@ export default async function Document({ lang, children }) {
     : client ? { href: href(lang, "/mon-compte"), label: t.nav.account }
     : { href: href(lang, "/connexion"), label: t.nav.login };
   const strip = apartments.slice(0, 8).map((a) => ({ title: a.name, photo: a.photos[0].src, href: href(lang, `/appartements/${a.slug}`) }));
-  const fonts = [sans, arabic, hero].map((f) => f.variable).join(" ");
 
   return (
-    <html lang={lang} dir={t.dir} className={fonts} data-scroll-behavior="smooth" suppressHydrationWarning>
+    <html lang={lang} dir={t.dir} className={`${sans.variable} ${arabic.variable}`} data-scroll-behavior="smooth">
       <body>
         <a className="skip" href="#contenu">{t.nav.skip}</a>
         <Header lang={lang} t={t.nav} links={links} account={account} strip={strip} languages={languageList} whatsapp={whatsapp} currency={currency?.code} />

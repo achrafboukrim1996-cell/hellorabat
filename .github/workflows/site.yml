@@ -97,3 +97,9 @@ jobs:
             curl -s "https://hellorabat.ma$page" | grep -q HelloRabat || { echo "This version is running, but $page does not show the site"; exit 1; }
             echo "$page ok"
           done
+      # The site is already online here: a photo that fails is made later, for its first visitor
+      - name: Make the photos ready at every size
+        continue-on-error: true
+        run: |
+          tar -xzf site.tar.gz scripts/photos.mjs
+          node scripts/photos.mjs https://hellorabat.ma

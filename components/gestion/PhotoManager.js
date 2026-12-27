@@ -5,6 +5,17 @@ import { useOptimistic, useRef, useState, useTransition } from "react";
 import { deletePhoto, orderPhotos, saveCaption } from "@/app/gestion/actions";
 import ActionForm from "./ActionForm";
 
+// The server makes each size of a photo the first time it is asked for. Asking here, without downloading the result,
+// spares the first visitors that wait.
+async function prepare(added) {
+  for (const src of added) {
+    for (const width of [828, 420, 640, 1280]) {
+      const res = await fetch(`/_next/image?url=${encodeURIComponent(src)}&w=${width}&q=75`, { headers: { accept: "image/webp" }, priority: "low" }).catch(() => null);
+      res?.body?.cancel();
+    }
+  }
+}
+
 // The first photo is the cover. New ones are sent one by one, so a bad file never blocks the others.
 export default function PhotoManager({ apartmentId, photos }) {
   const router = useRouter();
@@ -16,12 +27,14 @@ export default function PhotoManager({ apartmentId, photos }) {
 
   async function send(files) {
     if (progress || !files.length) return;
-    const failed = [];
+    const failed = [], added = [];
     for (const [i, file] of files.entries()) {
       setProgress({ at: i + 1, of: files.length });
       try {
         const res = await fetch(`/api/gestion/photos?appartement=${apartmentId}`, { method: "POST", body: file });
-        if (!res.ok) failed.push(`${file.name} : ${(await res.json()).error}`);
+        const { error, src } = await res.json();
+        if (res.ok) added.push(src);
+        else failed.push(`${file.name} : ${error}`);
       } catch {
         failed.push(`${file.name} : connexion interrompue, réessayez.`);
       }
@@ -30,6 +43,7 @@ export default function PhotoManager({ apartmentId, photos }) {
     setProgress(null);
     input.current.value = "";
     router.refresh();
+    prepare(added);
   }
 
   function move(from, to) {

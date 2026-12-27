@@ -2,9 +2,13 @@
 const nextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ["nodemailer", "heic-decode", "pdfkit"],
+  // The host stops the site when nobody visits it: a page is loaded when it is asked for, so the site starts again faster
+  experimental: { preloadEntriesOnStart: false },
   images: {
     qualities: [75],
-    deviceSizes: [420, 640, 828, 1080, 1280, 1600, 1920, 2560],
+    // Few sizes: each one is made by the server the first time it is asked for
+    deviceSizes: [420, 640, 828, 1280, 1920, 2560],
+    imageSizes: [96, 128, 256, 384],
     minimumCacheTTL: 2678400, // 31 days, the photos never change under the same name
     localPatterns: [{ pathname: "/photos/**", search: "" }, { pathname: "/images/**", search: "" }, { pathname: "/_next/static/media/**", search: "" }],
   },

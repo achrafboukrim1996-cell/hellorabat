@@ -1,3 +1,7 @@
+/* The giant "Hello Rabat" behind the tower: the narrow cut of Instrument Sans, reduced to the eight letters of these two
+   words (lib/type/hello-rabat.woff2). Written here in full so the title never shows for a moment in another font. */
+@font-face { font-family: "Hello Rabat"; font-weight: 500; src: url("data:font/woff2;base64,d09GMgABAAAAAAVIABAAAAAACiAAAATuAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGhwbgXYcKAZgP1NUQVRaAGwRCAqFPIQ8CxYAATYCJAMoBCAFhggHIAwHG3QIyAQeeNy090OgJakLnQlpuzkVEaRiEnbqcOrCzsy+/89+M2Onc0jQVEODGrn/+/uoTcwiyUKcZfEomsxC20Jb6gs171Gb4wxcRGCzE6v2eG4hAojAkRSrLLBg2Uo4gr5fYxX5KBVVDW6iZgbNOcig+uQHjN7p0aU5S+HJiIrdrHAmmkEBagh+0wI92LCC/B/65L/yvyNzJfleU+XfieiXv8p/zvV/ER5lKf8ECJqyoWD5ZwGFPUuKgmBIxz6uvsMmFZAVXkZcSJ9UyCApEIjFVvkXgrAsTGqsYU2GdXEw+Uwz9z5xp/hVg1EJKB1K/fl40ccasZmNeDGo5hNTb/c0NTdV8jAOTMuz0jZZY3lb9AGn0b3ifyWkyFEBKoEMUMLxOzah7DNiTogI2Gd8whSRiElzcEYkorCCJGxYKi8rkr7AVkRMDYpo8evzJCKO+kpOwgqyLwEV+dU4YhieclBDG0OMMsM8ZmbZ94jBZ+VX8h55s7xUXizPlWfL0/kbbeYLhJREK40mJeBILPAa5EWaz7gqiBHPNEAS5wzq5l1JanJSYsRKNSYqRtWtkeqQbtUgo6vr3rFIIuB3Bl97jUNffVXThB58Qxz2uqapepfeGXnuhUKzHHajFrgf7bA39OBrKIdekOoOvC4Oe6Peh/vu+zn0Bj34mPCc//xg4PUVyWhWXUm67A09+NprbIrXWRN4lUNf8wRej6K8QQecToTQN83Vg49l66++mpwGfhC+6SFLesD6XwuLTz30Gj14VTKnX94lIikO7R9Kb3xw64MUh/pCD4b6QpUXxDbFUhw6q8C31egqcBk93q2FbfXNeTurd+3aWZm3/fAbn/MPvuYnpnR3StiqlR+nr4he21bd2lFXUd1Q5Uisq3jBnl9Y4dq+o/7F/Vx1retjo7Kz9qZnH7ZWq3rvWyx2Z9WuPe4Zd6hnp/+2ym3OvMrCVcut7Wv3ry2pbTSc3QP9RpfhdHYP9BtdvGzf0VK8cU9r++Y97mLXtuqdq5e8YVG2NRU/3j6wzrNxszEw0Ld5YNOq5SJ3eIOnj12hnhDv2gvcFZv2aWra5HeXFbjcZZv8TU0b93FXuOqzz090F3Xn9jmN3L7uokT39ey1l5YVFX3RvS4q/ensyBVtNad9+sb99dQDzfhu8vZ9ckt/dMFv4RbLl2j6QPv34Fs/7Fn1gnzx/7dsLsvbgKGBa/xs1zqzzSdf/D9gczXNcU38RfFe9cBXT2K1eJZd4iKyeZFd4h6yRQZ6l2SHg9N5CKMaGwepz5UobuxGadWO9cfFmXe7oER47QpRosZuoY3fm1Vvu5Xd3G+3UcChtii2U7dIRKBRAvZIItiqitats8cRR5KUCDqNkrrfz7UxzyyDzFGLySAzTDJMOfPMMcIocywzygiNx9mT+JnFZ7hPMs4EpnmSEUzgR00WWGY3BgbLDLPEJAuYoHey/JUZnMyzxDgGzVTRQC171WSJFbqqJu1SOi0LaN2MKi8tcSLIfAd5OMndhrsYZwyT+dtmWKabXJzswp357KQ3ULmJZti+SlwyVG3nH8fPDIMssSQd2MmB0Q54VRfYr+jYIv7LHOSTSz75OHAzwSgODeUWllCaAhomq6X4KwmFD6/266qrOs7kcr6fIZwMN4vOho71DCaJ+maWNdP630lsupdsYA2buXcLedTN6gk=") format("woff2"); }
+
 /* ---------- base ---------- */
 :root {
   --ink: #111;
@@ -180,7 +184,7 @@ input[type="checkbox"]:checked { border-color: var(--ink); background: var(--ink
 .hero-floor { position: absolute; inset: auto 0 0; height: 26%; background: linear-gradient(to top, #fff 6%, rgb(255 255 255 / .72) 34%, rgb(255 255 255 / .22) 70%, transparent); pointer-events: none; }
 .hero h1 { position: static; }
 .hero-kicker { position: absolute; top: calc(var(--header) + 14px); inset-inline: var(--g); font-size: 16px; font-weight: 500; letter-spacing: calc(-.011em * var(--track)); line-height: 1.35; }
-.hero-title { position: absolute; top: var(--title-y); inset-inline: calc(var(--g) - var(--in)) calc(var(--g) - var(--out)); font-family: var(--font-hero), var(--font); font-size: var(--fs); letter-spacing: calc(-.045em * var(--track)); line-height: var(--box); white-space: nowrap; }
+.hero-title { position: absolute; top: var(--title-y); inset-inline: calc(var(--g) - var(--in)) calc(var(--g) - var(--out)); font-family: "Hello Rabat", var(--font); font-size: var(--fs); letter-spacing: calc(-.045em * var(--track)); line-height: var(--box); white-space: nowrap; }
 :root[lang="ar"] .hero-title { font-family: var(--font); }
 
 @media (max-width: 639px) { .hero-stage { --h: max(540px, 77svh); } } /* leaves room for the whole search form */
@@ -803,19 +807,9 @@ body:has(.checkout) .whatsapp { visibility: hidden; opacity: 0; }
 @media (min-width: 1280px) and (max-width: 1365px) { .whatsapp { inset-inline-end: 10px; } } /* beside the booking bar */
 
 /* ---------- motion ---------- */
-.opening { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   .hero-img, .hero-front { animation: settle 2.2s var(--ease) both; }
   @keyframes settle { from { transform: scale(1.07); } }
-
-  html[data-opening] .opening { position: fixed; z-index: 100; inset: 0; display: block; overflow: hidden; pointer-events: none; animation: opening-end 0s 1.75s forwards; }
-  .opening svg { display: block; width: 100%; height: 100%; overflow: visible; fill: var(--brand); transform-origin: 50% 44%; animation: opening 1.2s .55s cubic-bezier(.76, 0, .24, 1) both; }
-  @keyframes opening { to { transform: scale(15); } }
-  @media (min-width: 640px) and (min-aspect-ratio: 5/4) {
-    .opening svg { translate: -2.8vw; } /* the tower stands left of centre there, right of it in Arabic */
-    :root[lang="ar"] .opening svg { translate: 1.4vw; }
-  }
-  @keyframes opening-end { to { visibility: hidden; } }
 
   @supports (animation-timeline: scroll()) {
     .hero-title { animation: sink linear both; animation-timeline: scroll(root); animation-range: 0 70svh; }

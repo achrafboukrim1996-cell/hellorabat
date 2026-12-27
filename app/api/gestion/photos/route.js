@@ -34,5 +34,5 @@ export async function POST(request) {
   }
   await log(user, `${apartment.name} : une photo ajoutée`);
   revalidatePath("/", "layout");
-  return Response.json({ ok: true });
+  return Response.json({ ok: true, src: `/photos/${stored.file}` });
 }

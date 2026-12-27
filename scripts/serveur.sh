@@ -29,6 +29,13 @@ if ! cmp -s "$new/package-lock.json" "$root/tmp/installed.json"; then
   cp "$new/package-lock.json" "$root/tmp/installed.json"
 fi
 
+# The photos already made at each size stay: making them again would keep the next visitors waiting
+if [ -d "$root/.next/cache/images" ]; then
+  mkdir -p "$new/.next/cache"
+  mv "$root/.next/cache/images" "$new/.next/cache/images"
+  find "$new/.next/cache/images" -mindepth 1 -maxdepth 1 -type d -mtime +60 -exec rm -rf {} +
+fi
+
 for name in $names; do
   rm -rf "$root/tmp/old"
   if [ -e "$root/$name" ]; then mv "$root/$name" "$root/tmp/old"; fi

@@ -8,7 +8,6 @@ import ApartmentCard from "../ApartmentCard";
 import BookingBar from "../booking/BookingBar";
 import Hero from "../Hero";
 import MobileBar from "../MobileBar";
-import Opening from "../Opening";
 import { AreaWalks, Closing, Faq, Values } from "../Sections";
 
 export default async function HomePage({ lang }) {
@@ -22,7 +21,6 @@ export default async function HomePage({ lang }) {
 
   return (
     <>
-      <Opening />
       <Hero t={t.hero}>
         <div className="hero-booking" data-booking>
           <BookingBar t={t.booking} locale={t.locale} rtl={t.dir === "rtl"} target={list} maxGuests={maxGuests} closeLabel={t.nav.close} />
