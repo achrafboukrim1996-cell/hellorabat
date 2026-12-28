@@ -44,7 +44,7 @@ jobs:
           cd "$RUNNER_TEMP/hellorabat"
           NODE_ENV=production PORT=3100 DATA_DIR="$RUNNER_TEMP/hellorabat-data" node server.js > "$RUNNER_TEMP/site.log" 2>&1 &
           for i in $(seq 30); do curl -sf -o /dev/null http://localhost:3100/connexion && break; sleep 1; done
-          for page in / /en /es /ar /appartements /appartements/le-secret /contact /connexion /devenir-affilie /sitemap.xml; do
+          for page in / /en /es /ar /appartements /appartements/le-secret /contact /confidentialite /connexion /devenir-affilie /sitemap.xml; do
             code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:3100$page")
             echo "$page $code"
             [ "$code" = 200 ] || { cat "$RUNNER_TEMP/site.log"; exit 1; }
@@ -97,6 +97,11 @@ jobs:
             curl -s "https://hellorabat.ma$page" | grep -q HelloRabat || { echo "This version is running, but $page does not show the site"; exit 1; }
             echo "$page ok"
           done
+      # Made by the site itself a few seconds after it starts (instrumentation.js)
+      - name: Check that the database was copied today
+        run: |
+          options="-i $HOME/.ssh/server -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20"
+          ssh $options -p "$PORT" "$ACCOUNT@$HOST" 'for i in $(seq 30); do [ -s ~/hellorabat-data/sauvegardes/jour-$(TZ=Africa/Casablanca date +%F).db ] && echo "Copied" && exit 0; sleep 4; done; echo "No copy of today"; exit 1'
       # The site is already online here: a photo that fails is made later, for its first visitor
       - name: Make the photos ready at every size
         continue-on-error: true

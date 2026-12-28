@@ -19,6 +19,7 @@ import ButtonLink from "../ButtonLink";
 import CopyButton from "../gestion/CopyButton";
 import ListFilter from "../ListFilter";
 import MonthChart from "../MonthChart";
+import PrivacyNote from "../PrivacyNote";
 import { common, email, password, Shell, skipIfLoggedIn } from "./AccountPages";
 
 const phone = (w, defaultValue) => ({ name: "phone", type: "tel", label: w.phone, autoComplete: "tel", dir: "ltr", maxLength: 40, required: true, defaultValue });
@@ -34,6 +35,7 @@ export async function JoinPage({ lang }) {
   return (
     <Shell title={w.title} lead={w.lead}>
       <AccountForm {...common(t, lang)} action={askAffiliation} trap fields={[name, phone(t.affiliate), email(t), city(t.affiliate), password(t.account.signup.password, "new-password"), bank(t.affiliate)]} button={w.button} sent={w.sent}>
+        <PrivacyNote lang={lang} />
         <p className="account-links"><Link className="link" href={href(lang, "/connexion")}>{t.account.signup.have}</Link></p>
       </AccountForm>
     </Shell>

@@ -10,7 +10,7 @@ const fields = [
 const wrongField = (answer) => fields.find((f) => f.name === answer)?.name;
 
 // `forGuest`: an affiliate books for somebody else, so the browser must not offer their own name
-export default function CheckoutForm({ t, hidden, disabled, total, note, forGuest }) {
+export default function CheckoutForm({ t, hidden, disabled, total, note, forGuest, children }) {
   const { answer, wrong, pending, props } = useForm(reserve, wrongField);
   const message = t.errors[answer];
 
@@ -32,6 +32,7 @@ export default function CheckoutForm({ t, hidden, disabled, total, note, forGues
         <p className="checkout-total"><strong>{total}</strong> {note}</p>
         <Submit pending={pending} sending={t.sending} disabled={disabled}>{t.confirm}</Submit>
         <p className="contact-status is-error" id={wrong ? undefined : "checkout-status"} role="alert">{!wrong && message}</p>
+        {children}
       </div>
     </form>
   );

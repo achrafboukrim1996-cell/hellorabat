@@ -6,6 +6,7 @@ import { photos } from "@/lib/photos";
 import { publicApartment } from "@/lib/server/apartments";
 import { getSettings, whatsappUrl } from "@/lib/server/settings";
 import ContactForm from "../ContactForm";
+import PrivacyNote from "../PrivacyNote";
 
 export default async function ContactPage({ lang, search }) {
   const t = getDict(lang);
@@ -29,7 +30,7 @@ export default async function ContactPage({ lang, search }) {
             </ul>
           )}
         </div>
-        <ContactForm lang={lang} t={t.contact} sending={t.checkout.sending} about={about && `${about}\n`} />
+        <ContactForm lang={lang} t={t.contact} sending={t.checkout.sending} about={about && `${about}\n`}><PrivacyNote lang={lang} /></ContactForm>
       </section>
       <div className="wide-photo">
         <Image src={photos.oudayas} alt={t.photos.oudayas} fill placeholder="blur" sizes="max(100vw, 110vh)" />

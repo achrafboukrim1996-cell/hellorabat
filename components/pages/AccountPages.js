@@ -14,6 +14,7 @@ import { mailReady } from "@/lib/server/mail";
 import AccountForm from "../AccountForm";
 import ButtonLink from "../ButtonLink";
 import Photo from "../Photo";
+import PrivacyNote from "../PrivacyNote";
 
 export const email = (t) => ({ name: "email", type: "email", label: t.account.email, autoComplete: "username", dir: "ltr", maxLength: 160, required: true });
 export const password = (label, autoComplete, name = "password") => ({ name, type: "password", label, autoComplete, dir: "ltr", maxLength: 200, required: true });
@@ -67,7 +68,7 @@ export async function SignUpPage({ lang }) {
     { name: "phone", type: "tel", label: w.phone, autoComplete: "tel", dir: "ltr", maxLength: 40 },
     password(w.password, "new-password"),
   ];
-  return <Shell title={w.title} lead={w.lead}><AccountForm {...common(t, lang)} action={createAccount} trap fields={fields} button={w.button} sent={w.sent}>{links}</AccountForm></Shell>;
+  return <Shell title={w.title} lead={w.lead}><AccountForm {...common(t, lang)} action={createAccount} trap fields={fields} button={w.button} sent={w.sent}><PrivacyNote lang={lang} />{links}</AccountForm></Shell>;
 }
 
 function Expired({ t, lang, to }) {

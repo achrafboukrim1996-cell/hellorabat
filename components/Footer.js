@@ -25,6 +25,7 @@ export default function Footer({ lang, t, links, languages, contact: { phone, em
       <div className="footer-end">
         <p>
           <span>© {new Date().getFullYear()} {site.name}</span>
+          <Link href={href(lang, "/confidentialite")}>{t.privacy.title}</Link>
           <Link href={href(lang, "/credits")}>{t.footer.credits}</Link>
           <Link href={href(lang, "/devenir-affilie")}>{t.footer.affiliate}</Link>
           <a href="/gestion" rel="nofollow">{t.footer.team}</a>

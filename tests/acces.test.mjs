@@ -81,7 +81,7 @@ const pages = {
 
 test("pages publiques ouvertes à tous, dans les quatre langues", async () => {
   for (const lang of ["", "/en", "/es", "/ar"]) {
-    await Promise.all(["", "/appartements", "/appartements/test-agdal", "/services", "/galerie", "/contact", "/devenir-affilie"].map(async (page) => assert.equal((await open(lang + page || "/")).status, 200, lang + page)));
+    await Promise.all(["", "/appartements", "/appartements/test-agdal", "/services", "/galerie", "/contact", "/confidentialite", "/devenir-affilie"].map(async (page) => assert.equal((await open(lang + page || "/")).status, 200, lang + page)));
   }
 });
 
@@ -142,6 +142,35 @@ test("fichiers de tout le monde : le propriétaire seulement", async () => {
     for (const who of ["carim", "aya", "omar"]) assert.ok(await refused(await open(file, session(people[who]))), `${who} ${file}`);
     assert.ok(await refused(await open(file, guest())), file);
   }
+});
+
+test("sauvegarde du site : le propriétaire seulement", async () => {
+  const mine = await open("/gestion/export/sauvegarde", session(people.admin));
+  assert.deepEqual([mine.status, mine.headers.get("content-type"), mine.headers.get("cache-control")], [200, "application/zip", "no-store"]);
+  const file = Buffer.from(await mine.arrayBuffer());
+  assert.equal(file.toString("latin1", 0, 4), "PK\x03\x04");
+  assert.ok(file.includes("SQLite format 3"));
+  for (const who of ["carim", "aya", "omar"]) assert.ok(await refused(await open("/gestion/export/sauvegarde", session(people[who]))), who);
+  for (const cookie of ["", guest(), "hellorabat-session=invente"]) assert.ok(await refused(await open("/gestion/export/sauvegarde", cookie)), cookie);
+  assert.equal((await open("/sauvegardes")).status, 404);
+});
+
+test("confidentialité : le lien est sous chaque formulaire, et la page montre ce que le propriétaire a écrit", async () => {
+  for (const [lang, title] of [["", "Confidentialité"], ["/en", "Privacy"], ["/es", "Privacidad"], ["/ar", "الخصوصية"]]) {
+    for (const page of ["/contact", "/reserver/test-agdal?arrivee=2030-05-13&depart=2030-05-16&voyageurs=2"]) assert.match((await (await open(lang + page)).text()).replaceAll("<!-- -->", ""), new RegExp(`form-privacy">[^<]+<a[^>]*href="${lang}/confidentialite"[^>]*>${title}</a>`), lang + page);
+  }
+  const db = new DatabaseSync(path.join(dir, "hellorabat.db"), { timeout: 5000 });
+  const read = async (page) => (await (await open(page)).text()).replace(/<script.*?<\/script>/gs, "");
+  const before = await read("/confidentialite");
+  assert.match(before, /<bdi>HelloRabat<\/bdi>/);
+  assert.doesNotMatch(before, /Déclaration à la CNDP|<dt>Adresse<\/dt>/, "ce qui est vide n’apparaît pas");
+  assert.match(before, /\(30 jours\)/);
+  const save = db.prepare("INSERT INTO settings VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value");
+  for (const [key, value] of [["legal_name", "Société <b>Essai</b>"], ["legal_address", "1, rue du Test, Rabat"], ["legal_notice", "D-TEST-1"], ["referral_days", "7"]]) save.run(key, value);
+  const after = await read("/confidentialite");
+  for (const text of ["Société &lt;b&gt;Essai&lt;/b&gt;", "1, rue du Test, Rabat", "D-TEST-1", "(7 jours)"]) assert.ok(after.includes(text), text);
+  db.exec("DELETE FROM settings WHERE key LIKE 'legal_%' OR key = 'referral_days'");
+  db.close();
 });
 
 const setStatus = (status) => {

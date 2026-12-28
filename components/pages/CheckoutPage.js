@@ -10,6 +10,7 @@ import { publicApartment, syncIcal, takenNights } from "@/lib/server/apartments"
 import { currentAffiliate } from "@/lib/server/auth";
 import { visitorCurrency } from "@/lib/server/currency";
 import CheckoutForm from "../CheckoutForm";
+import PrivacyNote from "../PrivacyNote";
 import StaySummary from "../StaySummary";
 
 export default async function CheckoutPage({ lang, slug, search }) {
@@ -39,7 +40,7 @@ export default async function CheckoutPage({ lang, slug, search }) {
         <h1 className="t-title">{forGuest ? t.affiliate.book : t.checkout.title}</h1>
         {forGuest && <p className="checkout-for">{t.affiliate.bookNote}</p>}
         {taken && <p className="checkout-taken" role="alert">{t.checkout.errors.taken}</p>}
-        <CheckoutForm t={words} forGuest={forGuest} disabled={taken} total={`${labelled(t.booking.total, money(price.total, t.locale), t.locale)}${about}`} note={t.booking.payLater} hidden={{ slug, lang, from, to, months, guests: booking.guests, total: price.total, ...(forGuest && { agent: 1 }) }} />
+        <CheckoutForm t={words} forGuest={forGuest} disabled={taken} total={`${labelled(t.booking.total, money(price.total, t.locale), t.locale)}${about}`} note={t.booking.payLater} hidden={{ slug, lang, from, to, months, guests: booking.guests, total: price.total, ...(forGuest && { agent: 1 }) }}><PrivacyNote lang={lang} /></CheckoutForm>
       </div>
       <StaySummary t={t} apartment={apartment} from={from} to={to} guests={booking.guests} {...price} currency={currency} times={{ in: apartment.check_in, out: apartment.check_out }}>
         <p className="summary-note">{t.booking.payLater}</p>

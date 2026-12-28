@@ -35,6 +35,8 @@ const topics = [
   ["c", "Gagner une commission", "Envoyez votre lien, affiché sur la page d’accueil. Quand un visiteur l’ouvre puis réserve, la réservation vous est comptée automatiquement. La durée est écrite au-dessus du lien."],
   ["al", "Suivre les arrivées et le ménage", <>Tout est dans {go("/gestion/taches", "Tâches")}. Touchez « C’est fait » quand c’est terminé, et « Marquer comme réglé » quand le client a payé.</>],
   ["a", "Savoir quels e-mails partent tout seuls", <>Au client, la confirmation de sa réservation. À vous, chaque réservation et chaque message. À un affilié, l’ouverture de son compte, puis chaque réservation qui lui est comptée et chaque paiement ; un commercial reçoit ces deux derniers. {go("/gestion/reglages", "Réglages")} indique si l’envoi est branché.</>],
+  ["a", "Garder une copie de tout", <>Le site se copie tout seul chaque jour. Une fois par mois, ouvrez {go("/gestion/reglages#sauvegardes", "Réglages")}, « Télécharger une sauvegarde », et gardez le fichier sur votre ordinateur ou une clé USB.</>],
+  ["a", "Répondre à quelqu’un qui demande ses informations", <>La loi lui permet de les voir, de les corriger ou de les faire supprimer. Pour ses réservations, cherchez son nom dans {go("/gestion/reservations", "Réservations")}. Un message se supprime dans {go("/gestion/messages", "Messages")}. Pour supprimer un compte ou une réservation, écrivez à la personne qui s’occupe du site.</>],
   ["a", "Donner un nouveau mot de passe", <>Dans {go("/gestion/equipe", "Équipe")}, ouvrez la personne, puis créez un nouveau mot de passe.</>],
 ];
 const letters = { admin: "a", commercial: "c", accueil: "l" };

@@ -5,7 +5,7 @@ import { BoxField, Submit, Trap, useForm } from "./form";
 
 const firstEmpty = (answer, form) => (answer === "missing" ? [...form.elements].find((el) => el.required && !el.value.trim())?.name : "");
 
-export default function ContactForm({ lang, t, sending, about }) {
+export default function ContactForm({ lang, t, sending, about, children }) {
   const { answer, wrong, pending, form, props } = useForm(sendMessage, firstEmpty);
   const sent = answer === "sent";
   const error = (name) => (wrong === name ? { error: t[answer], errorId: "contact-error" } : null);
@@ -24,6 +24,7 @@ export default function ContactForm({ lang, t, sending, about }) {
       <div className="is-full">
         <Submit pending={pending} sending={sending}>{t.send}</Submit>
         <p className={answer && !sent ? "contact-status is-error" : "contact-status"} role="status">{!wrong && t[answer]}</p>
+        {children}
       </div>
     </form>
   );

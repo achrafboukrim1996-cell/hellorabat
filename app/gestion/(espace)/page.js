@@ -9,6 +9,7 @@ import { centimes, money, pickRate } from "@/lib/pricing";
 import { waitingAffiliates } from "@/lib/server/affiliates";
 import { listApartments } from "@/lib/server/apartments";
 import { requireUser } from "@/lib/server/auth";
+import { backupState } from "@/lib/server/backup";
 import { allRates, dueToAll, feeSql } from "@/lib/server/commissions";
 import { all, get } from "@/lib/server/db";
 import { mailReady } from "@/lib/server/mail";
@@ -18,9 +19,11 @@ import { listTasks, taskStaff } from "@/lib/server/tasks";
 export const metadata = { title: "Accueil" };
 
 async function reminders() {
-  const [settings, apartments, waiting, rates, people] = await Promise.all([
+  const [settings, apartments, waiting, rates, people, { last, downloaded }, booked] = await Promise.all([
     getSettings(), listApartments(), waitingAffiliates(), allRates(), all("SELECT id FROM users WHERE role IN ('commercial', 'courtier') AND active = 1"),
+    backupState(), get("SELECT 1 AS ok FROM bookings LIMIT 1"),
   ]);
+  const olderThan = (days, moment) => Date.now() - Date.parse(moment) > days * 86400000;
   const usual = rates.some((r) => !r.user_id && !r.apartment_id);
   const online = apartments.filter((a) => a.status === "online");
   const about = (a, tab) => `/gestion/appartements/${a.id}?onglet=${tab}`;
@@ -33,6 +36,8 @@ async function reminders() {
     ...online.map((a) => !a.photos.length && [`${a.name} n’apparaît pas sur le site : il n’a pas de photo.`, about(a, "photos")]),
     ...online.map((a) => !a.price && [`${a.name} n’a pas de prix : il ne peut pas être réservé en ligne.`, about(a, "prix")]),
     ...online.map((a) => a.ical_error && [`${a.name} : le calendrier Airbnb ne répond pas.`, about(a, "dates")]),
+    last && olderThan(3, last) && ["La sauvegarde automatique ne se fait plus. Prévenez la personne qui s’occupe du site.", "/gestion/reglages#sauvegardes"],
+    booked && (!downloaded || olderThan(31, downloaded)) && [downloaded ? "Votre copie du site a plus d’un mois. Téléchargez-en une nouvelle." : "Téléchargez une première copie du site et gardez-la sur votre ordinateur.", "/gestion/reglages#sauvegardes"],
   ].filter(Boolean);
 }
 

@@ -759,6 +759,18 @@ input[type="checkbox"]:checked { border-color: var(--ink); background: var(--ink
 .credits p { color: var(--muted); font-size: 15px; }
 .credits p a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 
+.privacy { max-width: 900px; padding: 48px var(--g) 96px; }
+.privacy > p { max-width: 62ch; margin-top: 16px; color: var(--muted); }
+.privacy h2 { margin-top: 56px; font-size: 1.25rem; font-weight: 600; letter-spacing: calc(-.014em * var(--track)); line-height: calc(1.35 + var(--lead)); }
+.privacy dl { margin: 16px 0 0; border-top: 1px solid var(--line); }
+.privacy dl > div { display: grid; gap: 4px 32px; padding-block: 16px; border-bottom: 1px solid var(--line); }
+.privacy dt { font-weight: 600; }
+.privacy dd { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.privacy > .account-links { color: var(--ink); }
+@media (min-width: 768px) { .privacy { padding-top: 72px; } .privacy dl > div { grid-template-columns: 220px 1fr; } }
+.form-privacy { max-width: 52ch; margin-top: 16px; color: var(--muted); font-size: 14px; }
+.form-privacy a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+
 .missing { display: grid; grid-template-rows: auto 1fr; min-height: 100svh; padding: 24px var(--g) 64px; }
 .missing > header { justify-self: start; }
 .missing main { display: grid; gap: 56px; align-content: center; }

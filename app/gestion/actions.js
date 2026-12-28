@@ -600,3 +600,12 @@ export async function saveAgency(_, data) {
   refresh();
   return ok("Enregistré. Le site est à jour.");
 }
+
+export async function saveLegal(_, data) {
+  const user = await requireUser("settings");
+  const field = reader(data);
+  await saveSettings({ legal_name: field("legal_name", 160), legal_address: field("legal_address", 240), legal_notice: field("legal_notice", 80) });
+  await log(user, "Page de confidentialité modifiée");
+  refresh();
+  return ok("Enregistré. Le site est à jour.");
+}
