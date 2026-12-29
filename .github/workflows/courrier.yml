@@ -51,6 +51,14 @@ jobs:
             echo "$page $code"
             [ "$code" = 200 ] || exit 1
           done
+          # The answer is kept in a file, to say what was received when it is not the form
           for page in /inscription /en/inscription /devenir-affilie /en/devenir-affilie; do
-            curl -s "https://hellorabat.ma$page" | grep -q 'type="password"' && echo "$page open" || { echo "$page is closed"; exit 1; }
+            for try in 1 2 3; do
+              : > page.html
+              code=$(curl -s --max-time 30 -o page.html -w '%{http_code}' "https://hellorabat.ma$page" || true)
+              if grep -q 'type="password"' page.html; then echo "$page open"; continue 2; fi
+              echo "$page: no form, try $try, code $code, $(wc -c < page.html) bytes, title: $(grep -o '<title>[^<]*' page.html | head -1 | cut -c8-)"
+              sleep 5
+            done
+            exit 1
           done
