@@ -170,7 +170,7 @@
   "affilies/commission-due": {
     "fr": {
       "file": "affilies/fr/09-commission-due",
-      "subject": "{{commission_amount}} de commission à recevoir"
+      "subject": "{{commission_amount}} de commission acquise"
     }
   },
   "affilies/commission-payee": {

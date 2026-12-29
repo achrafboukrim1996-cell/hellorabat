@@ -1,23 +1,14 @@
 import { decideAffiliate } from "@/app/gestion/actions";
 import ActionForm from "./ActionForm";
 
-const actions = {
-  pending: [["active", "Valider"], ["refused", "Refuser"]],
-  active: [["suspended", "Suspendre"]],
-  refused: [["active", "Valider"]],
-  suspended: [["active", "Réactiver"]],
-};
-const ask = { refused: (name) => `Refuser la demande de ${name} ?`, suspended: (name) => `Suspendre ${name} ? Son lien ne comptera plus de nouvelles réservations.` };
-
-// What the owner can do with an affiliate, according to where they stand
+// What the owner can do with an affiliate: suspend them, or let them back in
 export default function AffiliateButtons({ person: { id, name, status } }) {
-  return (
-    <div className="g-row">
-      {actions[status].map(([to, label]) => (
-        <ActionForm key={to} action={decideAffiliate.bind(null, id, to)} ask={ask[to]?.(name)}>
-          <button className={to === "active" ? "btn g-btn is-small" : "g-link is-danger"}>{label}</button>
-        </ActionForm>
-      ))}
-    </div>
-  );
+  if (status === "active") {
+    return (
+      <ActionForm action={decideAffiliate.bind(null, id, "suspended")} ask={`Suspendre ${name} ? Son lien ne comptera plus de nouvelles réservations.`}>
+        <button className="g-link is-danger">Suspendre</button>
+      </ActionForm>
+    );
+  }
+  return <ActionForm action={decideAffiliate.bind(null, id, "active")}><button className="btn g-btn is-small">{status === "suspended" ? "Réactiver" : "Activer"}</button></ActionForm>;
 }

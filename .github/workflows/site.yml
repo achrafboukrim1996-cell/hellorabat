@@ -39,12 +39,12 @@ jobs:
         run: tar -czf site.tar.gz --exclude=.next/cache .next app components lib public scripts jsconfig.json next.config.mjs package.json package-lock.json server.js
       - name: Install the package as on the server, start it and open its main pages
         run: |
-          bash scripts/serveur.sh site.tar.gz "$RUNNER_TEMP/hellorabat"
-          bash scripts/serveur.sh site.tar.gz "$RUNNER_TEMP/hellorabat"
+          bash scripts/serveur.sh site.tar.gz "$RUNNER_TEMP/hellorabat" "$RUNNER_TEMP/hellorabat-data"
+          bash scripts/serveur.sh site.tar.gz "$RUNNER_TEMP/hellorabat" "$RUNNER_TEMP/hellorabat-data"
           cd "$RUNNER_TEMP/hellorabat"
           NODE_ENV=production PORT=3100 DATA_DIR="$RUNNER_TEMP/hellorabat-data" node server.js > "$RUNNER_TEMP/site.log" 2>&1 &
           for i in $(seq 30); do curl -sf -o /dev/null http://localhost:3100/connexion && break; sleep 1; done
-          for page in / /en /es /ar /appartements /appartements/le-secret /contact /confidentialite /connexion /devenir-affilie /sitemap.xml; do
+          for page in / /en /es /ar /appartements /appartements/le-secret /contact /confidentialite /connexion /devenir-affilie /conditions-affilies /sitemap.xml; do
             code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:3100$page")
             echo "$page $code"
             [ "$code" = 200 ] || { cat "$RUNNER_TEMP/site.log"; exit 1; }
@@ -83,7 +83,7 @@ jobs:
           options="-i $HOME/.ssh/server -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20"
           ssh $options -p "$PORT" "$ACCOUNT@$HOST" 'mkdir -p ~/envoi'
           scp $options -P "$PORT" site.tar.gz scripts/serveur.sh "$ACCOUNT@$HOST:envoi/"
-          ssh $options -p "$PORT" "$ACCOUNT@$HOST" 'bash ~/envoi/serveur.sh ~/envoi/site.tar.gz ~/hellorabat && rm -rf ~/envoi'
+          ssh $options -p "$PORT" "$ACCOUNT@$HOST" 'bash ~/envoi/serveur.sh ~/envoi/site.tar.gz ~/hellorabat ~/hellorabat-data && rm -rf ~/envoi'
       # The empty application of cPanel answers everything with "It works!": only a file of this very version proves it is online
       - name: Check that this version is online
         run: |
@@ -97,6 +97,11 @@ jobs:
             curl -s "https://hellorabat.ma$page" | grep -q HelloRabat || { echo "This version is running, but $page does not show the site"; exit 1; }
             echo "$page ok"
           done
+      # The new version has opened the database by now, and changed it if it had to
+      - name: Check that no booking, account, photo or commission is missing
+        run: |
+          options="-i $HOME/.ssh/server -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20"
+          ssh $options -p "$PORT" "$ACCOUNT@$HOST" 'for activate in ~/nodevenv/hellorabat/*/bin/activate; do . "$activate"; done; node --no-warnings ~/hellorabat/scripts/sauvegarde.mjs comparer ~/hellorabat-data'
       # Made by the site itself a few seconds after it starts (instrumentation.js)
       - name: Check that the database was copied today
         run: |

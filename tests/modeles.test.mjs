@@ -283,31 +283,26 @@ test("après une annulation, plus aucun e-mail de séjour ni d’avis", async ()
 
 /* ---------- affiliates ---------- */
 
-test("un affilié, de sa demande à son relevé", async () => {
+test("un affilié, de son inscription à son relevé", async () => {
+  await tx((q) => setRate(q, admin, null, null, { rate_type: "percent", rate_value: 1500 }));
   await logOut();
-  const person = { name: "Nadia Affiliée", email: "nadia@affilie.test", phone: "0622222222", city: "Salé", password: "mot de passe nadia", lang: "fr" };
-  assert.equal(await visitor.askAffiliation(null, form(person)), "sent");
-  const [ask] = await sent();
-  assert.equal(ask.subject, "Confirmez votre adresse e-mail");
-  assert.ok(ask.text.includes("Bonjour,\n") && ask.text.includes("valable 48 heures") && !ask.text.includes("Nadia"), "sans nom : n’importe qui peut remplir ce formulaire");
-  const secret = /jeton=([\w-]+)/.exec(ask.text)[1];
-  await assert.rejects(() => visitor.confirmAccount(null, form({ secret, password: person.password, lang: "fr" })), /redirect/);
-  assert.deepEqual(await subjects(), ["Votre demande d'affiliation est reçue"]);
-
-  const { id } = await get("SELECT id FROM users WHERE email = ?", person.email);
+  const person = { name: "Nadia Affiliée", email: "nadia@affilie.test", phone: "0622222222", password: "mot de passe nadia", lang: "fr", terms: "on", temps: 9000 };
+  await assert.rejects(() => visitor.becomeAffiliate(null, form(person)), { message: "redirect /affilie" });
+  const { id, code } = await get("SELECT id, code FROM users WHERE email = ?", person.email);
+  const [open, ...extra] = await sent();
+  assert.deepEqual([open.to, open.subject, extra], [person.email, "Bienvenue, votre compte affilié est actif", []]);
+  assert.ok(open.text.includes(`Votre taux : 15 %`) && open.text.includes(`${site}/?ref=${code}`), open.text);
   await logIn("admin@test.local", PASSWORD);
-  await owner.decideAffiliate(id, "active");
-  await sent();
   const rate = (value, more = {}) => owner.saveRate(id, null, form({ rate_type: "percent", rate_value: value, ...more }));
   await rate("10");
   const [first] = await sent();
   assert.equal(first.subject, "Votre taux de commission passe à 10 %");
-  assert.ok(first.text.includes("Nouveau taux : 10 %\nAncien taux : 0 %\nApplicable à partir du : "));
+  assert.ok(first.text.includes("Nouveau taux : 10 %\nAncien taux : 15 %\nApplicable à partir du : "));
   await rate("10");
   await rate("25", { apartment: flats.ocean });
   assert.deepEqual(await sent(), [], "le même taux, ou celui d’un seul appartement : rien");
   await owner.removeRate(id, null);
-  assert.deepEqual(await subjects(), ["Votre taux de commission passe à 0 %"]);
+  assert.deepEqual(await subjects(), ["Votre taux de commission passe à 15 %"]);
   await rate("10");
   await sent();
 
@@ -315,7 +310,7 @@ test("un affilié, de sa demande à son relevé", async () => {
   await sendDue({ ...noon, now: `${today().slice(0, 8)}15` });
   const [due, ...more] = await sent();
   assert.deepEqual(more, []);
-  assert.equal(due.subject, "240 DH de commission à recevoir");
+  assert.equal(due.subject, "240 DH de commission acquise");
   assert.ok(due.text.includes(`Référence : ${b.ref}`) && !due.text.includes("Salma"), due.text);
 
   await owner.pay(id, null, form({ line: (await get("SELECT id FROM commissions")).id, expected: 24000, paid_on: today(), method: "cash" }));
@@ -331,7 +326,7 @@ test("un affilié, de sa demande à son relevé", async () => {
   const [statement, ...others] = await sent();
   assert.deepEqual(others, [], "une fois par mois");
   assert.match(statement.subject, /^Votre relevé (de |d’)\p{L}+ \d{4}$/u);
-  assert.ok(statement.text.includes("Commissions payées : 240 DH") && statement.text.includes("Commissions dues : -240 DH") && statement.text.includes(`/affilie/releve?format=pdf&periode=${today().slice(0, 7)}`), statement.text);
+  assert.ok(statement.text.includes("Commissions payées : 240 DH") && statement.text.includes(`/affilie/releve?format=pdf&periode=${today().slice(0, 7)}`), statement.text);
 });
 
 test("relevé : « d’avril », « 1 réservation », et rien à qui n’a rien à lire", async () => {
@@ -343,8 +338,26 @@ test("relevé : « d’avril », « 1 réservation », et rien à qui n’a rien
   await sendDue({ ...noon, now: "2026-05-01" });
   const [mail, ...more] = await sent();
   assert.deepEqual([mail.to, mail.subject, more], ["omar@test.local", "Votre relevé d’avril 2026", []]);
-  assert.ok(mail.text.startsWith("Votre mois d’avril 2026") && mail.html.includes("1 réservation, 240 DH à recevoir"), mail.text);
-  assert.ok(mail.text.includes("Réservations : 1\nChiffre d'affaires apporté : 2 400 DH\nCommissions en attente : 0 DH\nCommissions dues : 240 DH\nCommissions payées : 0 DH"), mail.text);
+  assert.ok(mail.text.startsWith("Votre mois d’avril 2026") && mail.html.includes("1 réservation, 240 DH de commissions acquises"), mail.text);
+  assert.ok(mail.text.includes("Réservations : 1\nChiffre d'affaires apporté : 2 400 DH\nCommissions en attente : 0 DH\nCommissions acquises : 240 DH\n\n"), mail.text);
+});
+
+test("bienvenue rattrapée : ceux que la mise à jour ou le propriétaire a activés, une seule fois, jamais les anciens", async () => {
+  const add = async (name, status, from, days) => {
+    const { lastInsertRowid: id } = await run("INSERT INTO users (name, email, role, active, code, created_at) VALUES (?, ?, 'courtier', ?, ?, '2026-01-01')", name, `${name.toLowerCase()}@affilie.test`, status === "active" ? 1 : 0, `${name.toUpperCase()}222`);
+    await run("INSERT INTO affiliates (user_id, status, created_at) VALUES (?, ?, '2026-01-01')", id, status);
+    if (from !== null) await run("INSERT INTO affiliation_log (at, author, kind, user_id, old_value, new_value) VALUES (?, 'Site', 'status', ?, ?, ?)", `${addDays(today(), -days)}T12:00:00.000Z`, id, from, status);
+  };
+  await add("Attente", "active", "pending", 0);
+  await add("Ajout", "active", "", 1);
+  await add("Ancien", "active", "", 40);
+  await add("Suspendu", "suspended", "active", 0);
+  await add("Retour", "active", "suspended", 0);
+  await sendDue({ hour: 3 });
+  assert.deepEqual(await sent(), [], "personne n’est réveillé");
+  await sendDue(noon);
+  await sendDue(noon);
+  assert.deepEqual((await sent()).map((m) => [m.to, m.subject]), ["ajout", "attente"].map((n) => [`${n}@affilie.test`, "Bienvenue, votre compte affilié est actif"]));
 });
 
 /* ---------- accounts ---------- */

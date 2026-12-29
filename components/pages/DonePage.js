@@ -7,7 +7,7 @@ import { currentAffiliate } from "@/lib/server/auth";
 import { getBookingByRef } from "@/lib/server/bookings";
 import { visitorCurrency } from "@/lib/server/currency";
 import { guestText, mailReady } from "@/lib/server/mail";
-import { fullNumber, getSettings, whatsappUrl } from "@/lib/server/settings";
+import { getSettings, whatsappUrl } from "@/lib/server/settings";
 import SaveLink from "../SaveLink";
 import ScrollTop from "../ScrollTop";
 import StaySummary from "../StaySummary";
@@ -24,7 +24,6 @@ export default async function DonePage({ lang, reference, secret }) {
   // The affiliate who booked for this guest sees how to pass it on, instead of what is written to the guest
   const affiliate = open && (await currentAffiliate());
   const forGuest = affiliate?.status === "active" && affiliate.id === booking.created_by;
-  const mobile = fullNumber(booking.guest_phone);
 
   return (
     <section className="checkout">
@@ -36,7 +35,8 @@ export default async function DonePage({ lang, reference, secret }) {
           <>
             <div className="prose"><p>{t.affiliate.passOn.replace("{name}", booking.guest_name)}</p></div>
             <p className="done-next">
-              {mobile.replace(/\D/g, "").length > 9 && <a className="btn" href={whatsappUrl(mobile, await guestText(booking))} target="_blank" rel="noopener noreferrer">{t.affiliate.send}</a>}
+              {/* WhatsApp asks who to send it to: the guest's number is never shown again */}
+              <a className="btn" href={whatsappUrl("", await guestText(booking))} target="_blank" rel="noopener noreferrer">{t.affiliate.send}</a>
               <SaveLink className="link" label={t.affiliate.guestLink} done={d.saved} title={`${d.title}, ${booking.apartment}`} />
               <Link className="link" href={href(lang, "/affilie")}>{t.affiliate.title}</Link>
             </p>

@@ -81,7 +81,8 @@ test("les taux et les commissions d’avant sont copiés, sans arrondi ni oubli"
   const rows = (sql) => db.prepare(sql).all().map((r) => Object.values(r));
   assert.deepEqual(rows("SELECT user_id, apartment_id, rate_type, rate_value FROM commission_rates ORDER BY id"), [
     [people.carim, null, "percent", 1000], [people.omar, null, "fixed", 20000], [people.carim, flats.agdal, "percent", 750],
-  ], "un taux de 0 n’en était pas un");
+    [null, null, "percent", 1500],
+  ], "un taux de 0 n’en était pas un, et 15 % par défaut");
   assert.deepEqual(rows("SELECT user_id, paid_on, method, amount, created_at FROM commission_payments ORDER BY user_id"), [
     [people.carim, "2026-06-01", "", 22100, "2026-06-01T10:00:00.000Z"], [people.omar, "2026-06-01", "", 7100, "2026-06-01T10:00:00.000Z"],
   ], "payées le même jour à la même personne : un seul paiement");
@@ -94,6 +95,68 @@ test("les taux et les commissions d’avant sont copiés, sans arrondi ni oubli"
   ]);
   assert.deepEqual(rows("SELECT p.id FROM commission_payments p WHERE amount <> (SELECT SUM(amount) FROM commissions WHERE payment_id = p.id)"), []);
   assert.deepEqual(rows("PRAGMA foreign_key_check"), []);
+  db.close();
+});
+
+// The site as it is online just before the affiliation becomes automatic
+async function beforeAutomatic(sql = "") {
+  const { dir, db } = await filled();
+  migrate(db, dir, migrations.slice(0, 4));
+  const add = (id, name, status, code = null) => {
+    db.prepare("INSERT INTO users (id, name, email, role, active, code, password, created_at) VALUES (?, ?, ?, 'courtier', ?, ?, 'x', '2026-12-27')").run(id, name, `${id}@test.local`, status === "active" ? 1 : 0, code);
+    db.prepare("INSERT INTO affiliates (user_id, status, bank, decided_at, created_at) VALUES (?, ?, 'RIB', '2026-12-27', '2026-12-27')").run(id, status);
+  };
+  add(20, "Inès Attente", "pending");
+  add(21, "Refusé", "refused");
+  add(22, "Suspendu", "suspended", "SUSPENDU222");
+  add(23, "Actif", "active", "ACTIF222");
+  db.prepare("INSERT INTO users (id, name, role, code, created_at) VALUES (30, 'Commercial Sans Taux', 'commercial', 'SANS222', '2026-01-01')").run();
+  db.exec(sql);
+  return { dir, db };
+}
+const rows = (db, sql) => db.prepare(sql).all().map((r) => Object.values(r));
+
+test("affiliation automatique : ceux qui attendaient sont activés, pas les refusés ni les suspendus, et rien n’est perdu", async () => {
+  const { dir, db } = await beforeAutomatic();
+  const names = tables(db);
+  const old = content(db, names);
+  migrate(db, dir);
+  assert.deepEqual(rows(db, "SELECT u.id, a.status, u.active FROM users u JOIN affiliates a ON a.user_id = u.id WHERE u.id >= 20 ORDER BY u.id"), [[20, "active", 1], [21, "refused", 0], [22, "suspended", 0], [23, "active", 1]]);
+  const codes = Object.fromEntries(rows(db, "SELECT id, code FROM users WHERE id >= 20"));
+  assert.match(codes[20], /^INES\d{3}$/);
+  assert.deepEqual([codes[21], codes[22], codes[23]], [null, "SUSPENDU222", "ACTIF222"]);
+
+  // Everything else is still there, value for value
+  const now = content(db, names);
+  const others = (list) => list.filter((r) => r.id !== 20 && r.user_id !== 20);
+  for (const t of names) {
+    if (t === "affiliates") assert.deepEqual(others(now[t]).map(({ terms_at, ...r }) => r), others(old[t]));
+    else if (t === "users") assert.deepEqual(others(now[t]), others(old[t]));
+    else assert.deepEqual(now[t].slice(0, old[t].length), old[t], t);
+    if (!["commission_rates", "affiliation_log"].includes(t)) assert.equal(now[t].length, old[t].length, t);
+  }
+  assert.deepEqual(rows(db, "SELECT author, kind, user_id, old_value, new_value FROM affiliation_log ORDER BY id DESC LIMIT 2"), [["Site", "status", 20, "pending", "active"], ["Site", "rate", null, "", "15\u00a0%"]]);
+  assert.deepEqual(rows(db, "PRAGMA foreign_key_check"), []);
+  db.close();
+});
+
+test("affiliation automatique : 15 % pour les affiliés, mais les commerciaux gagnent comme avant", async () => {
+  const { dir, db } = await beforeAutomatic(`INSERT INTO commission_rates (apartment_id, rate_type, rate_value, updated_at) VALUES (${flats.ocean}, 'percent', 700, '2026-12-27')`);
+  const { pickRate } = await import("../lib/pricing.js");
+  const earns = (id, flat) => pickRate(db.prepare("SELECT * FROM commission_rates").all(), id, flat).rate_value ?? 0;
+  const people30 = [30, people.carim].flatMap((id) => [flats.agdal, flats.ocean, flats.sale].map((flat) => [id, flat]));
+  const old = people30.map((p) => earns(...p));
+  migrate(db, dir);
+  assert.deepEqual(people30.map((p) => earns(...p)), old);
+  assert.deepEqual([earns(23, flats.agdal), earns(20, flats.sale), earns(23, flats.ocean), earns(people.omar, flats.agdal)], [1500, 1500, 700, 20000], "un taux déjà choisi reste");
+  db.close();
+});
+
+test("affiliation automatique : le taux par défaut que le propriétaire avait choisi reste le sien", async () => {
+  const { dir, db } = await beforeAutomatic("INSERT INTO commission_rates (rate_type, rate_value, updated_at) VALUES ('percent', 800, '2026-12-27')");
+  const old = rows(db, "SELECT * FROM commission_rates ORDER BY id");
+  migrate(db, dir);
+  assert.deepEqual(rows(db, "SELECT * FROM commission_rates ORDER BY id"), old);
   db.close();
 });
 

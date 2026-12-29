@@ -14,7 +14,7 @@ Référence : {{booking_reference}}
 
 Voir la réservation : {{affiliate_booking_url}}
 
-La commission est en attente. Elle devient due une fois le séjour terminé.
+La commission est en attente. Elle sera acquise automatiquement une fois le séjour terminé.
 
 --
 HelloRabat, {{company_address}}

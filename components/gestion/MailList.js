@@ -17,7 +17,7 @@ const titles = {
   "affilies/reservation-modifiee": "À l’apporteur : commission recalculée",
   "affilies/reservation-annulee": "À l’apporteur : réservation annulée",
   "affilies/ajustement": "À l’apporteur : commission à déduire",
-  "affilies/commission-due": "À l’apporteur : commission à recevoir",
+  "affilies/commission-due": "À l’apporteur : commission acquise",
 };
 
 // What was written about a booking, and what did not leave

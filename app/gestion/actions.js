@@ -6,15 +6,15 @@ import { isDate } from "@/lib/dates";
 import { getDict } from "@/lib/i18n";
 import { blockNights, freeSlug, getApartment, saveStayInfo, syncIcal, unblock } from "@/lib/server/apartments";
 import { emailOk } from "@/lib/server/accounts";
-import { getAffiliate, keepAffiliate, newCode, readBank, setAffiliateStatus, vouchFor } from "@/lib/server/affiliates";
+import { getAffiliate, keepAffiliate, newCode, phoneTaken, readBank, setAffiliateStatus, vouchFor } from "@/lib/server/affiliates";
 import { can, log, logOut, requireUser, roles } from "@/lib/server/auth";
 import { cancelBooking, changeBooking, createBooking, getBooking, setPaid, setReferrer } from "@/lib/server/bookings";
 import { allRates, correctPayment, payCommissions, setRate } from "@/lib/server/commissions";
 import { dataDir, get, isDuplicate, nowIso, run, tx } from "@/lib/server/db";
 import { removePhoto } from "@/lib/server/files";
-import { canTellGuest, canWriteTo, mailBooking, mailCancelled, mailChanged, mailDecision, mailPaid, mailPayment, mailRate, mailReferrer } from "@/lib/server/mail";
+import { canTellGuest, canWriteTo, mailBooking, mailCancelled, mailChanged, mailDecision, mailPaid, mailPayment, mailRate, mailReferrer, mailWelcome } from "@/lib/server/mail";
 import { checkPassword, hashPassword, randomCode } from "@/lib/server/password";
-import { fullNumber, saveSettings } from "@/lib/server/settings";
+import { fullNumber, phoneKey, saveSettings } from "@/lib/server/settings";
 import { centimes, money, pickRate, rateText } from "@/lib/pricing";
 
 // Every action here can be called from outside the forms, so each one checks who is asking and what it is given.
@@ -433,6 +433,7 @@ export async function saveRate(userId, _, data) {
 
 export async function removeRate(userId, apartmentId) {
   const user = await requireUser("payouts");
+  if (userId === null && apartmentId === null) return fail("Le taux par défaut se change, il ne se retire pas. Écrivez 0 pour ne plus rien verser.");
   const error = await changeRate(user, userId, apartmentId, null);
   refresh();
   return error ? fail(error) : null;
@@ -463,6 +464,7 @@ export async function editPayment(id, _, data) {
 /* ---------- team ---------- */
 
 const brings = (role) => role === "commercial" || role === "courtier";
+const phoneUsed = "Ce numéro de téléphone est déjà celui de quelqu’un d’autre.";
 
 function readPerson(data) {
   const field = reader(data);
@@ -484,20 +486,25 @@ export async function createPerson(_, data) {
   const rate = brings(person.role) ? readRate(data) : "";
   if (rate === null) return fail(wrongRate);
   const password = person.email ? randomCode(12) : null;
+  let id;
   try {
     const hash = password && (await hashPassword(password));
-    await tx(async (q) => {
+    id = await tx(async (q) => {
+      if (person.role === "courtier" && (await phoneTaken(q, person.phone))) return null;
       const { lastInsertRowid } = await q.run(
         "INSERT INTO users (name, email, phone, role, password, code, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
         person.name, person.email, person.phone, person.role, hash, brings(person.role) ? await newCode(person.name, q) : null, nowIso(),
       );
       if (rate) await setRate(q, user, lastInsertRowid, null, rate); // else the default rate applies
       if (person.role === "courtier") await keepAffiliate(q, lastInsertRowid, { ...details, active: true, joins: true, vouched: Boolean(person.email) }, user);
+      return lastInsertRowid;
     });
   } catch (e) {
     if (isDuplicate(e)) return fail("Cet e-mail est déjà utilisé.");
     throw e;
   }
+  if (!id) return fail(phoneUsed);
+  if (person.role === "courtier") after(() => mailWelcome(id));
   await log(user, `${roles[person.role]} ${person.name} ajouté${person.role === "courtier" ? "" : " à l’équipe"}`);
   refresh();
   return { ok: person.role === "courtier" ? `${person.name} est affilié. Son lien est sur sa fiche.` : `${person.name} est dans l’équipe.`, secret: password, email: person.email };
@@ -507,23 +514,27 @@ export async function savePerson(id, _, data) {
   const user = await requireUser("team");
   const { person, details, error } = readPerson(data);
   if (error) return fail(error);
-  const old = await get("SELECT role, active, email, code FROM users WHERE id = ?", id);
+  const old = await get("SELECT role, active, email, phone, code FROM users WHERE id = ?", id);
   if (!old) return fail("Personne introuvable.");
   const [was, is] = [old.role === "courtier", person.role === "courtier"];
   // The access of an affiliate follows their status, which has its own buttons
   const active = was ? Boolean(old.active) : data.get("active") === "1";
   if (id === user.id && (person.role !== "admin" || !active)) return fail("Vous ne pouvez pas retirer votre propre accès.");
+  let saved;
   try {
-    await tx(async (q) => {
-      // No code for a request that nobody has accepted yet
-      const code = old.code ?? (brings(person.role) && (!is || active) ? await newCode(person.name, q) : null);
+    saved = await tx(async (q) => {
+      if (is && (!was || phoneKey(person.phone) !== phoneKey(old.phone)) && (await phoneTaken(q, person.phone, id))) return false;
+      const code = old.code ?? (brings(person.role) ? await newCode(person.name, q) : null);
       await q.run("UPDATE users SET name = ?, email = ?, phone = ?, role = ?, active = ?, code = ? WHERE id = ?", person.name, person.email, person.phone, person.role, active ? 1 : 0, code, id);
       if (is) await keepAffiliate(q, id, { ...details, active, joins: !was, vouched: person.email && (!was || person.email !== old.email) }, user);
+      return true;
     });
   } catch (e) {
     if (isDuplicate(e)) return fail("Cet e-mail est déjà utilisé.");
     throw e;
   }
+  if (!saved) return fail(phoneUsed);
+  if (is && !was && active) after(() => mailWelcome(id));
   if ((!active && !is) || !person.email || was !== is) await run("DELETE FROM sessions WHERE user_id = ?", id);
   await log(user, `Fiche de ${person.name} modifiée${active || is ? "" : ", accès coupé"}`);
   refresh();
@@ -545,12 +556,12 @@ export async function resetPassword(id) {
 
 /* ---------- affiliates ---------- */
 
-// Accepts, refuses, suspends or brings back an affiliate
+// Suspends an affiliate, or lets them back in
 export async function decideAffiliate(id, status) {
   const user = await requireUser("affiliates");
   const from = (await getAffiliate(id))?.status;
   const error = await setAffiliateStatus(id, status, user);
-  if (!error) after(async () => mailDecision(id, from, status, pickRate(await allRates(), id)));
+  if (!error) after(() => (from === "refused" ? mailWelcome(id) : mailDecision(id, status === "active")));
   refresh();
   return error ? fail(error) : null;
 }

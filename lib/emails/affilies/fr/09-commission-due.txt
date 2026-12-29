@@ -1,8 +1,8 @@
-{{commission_amount}} à recevoir
+{{commission_amount}} de commission acquise
 
 Bonjour {{first_name}},
 
-Le séjour de votre client est terminé. Votre commission est maintenant due et sera incluse dans votre prochain paiement.
+Le séjour de votre client est terminé. Votre commission est maintenant acquise.
 
 Votre commission : {{commission_amount}}
 Votre taux : {{commission_rate}}
@@ -13,7 +13,7 @@ Référence : {{booking_reference}}
 
 Voir mes commissions : {{affiliate_dashboard_url}}
 
-Vérifiez que vos coordonnées de paiement sont à jour dans votre espace.
+HelloRabat vous règle directement, en dehors du site.
 
 --
 HelloRabat, {{company_address}}

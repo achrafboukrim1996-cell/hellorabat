@@ -7,13 +7,13 @@ import { flats, nextWeekday, PASSWORD, people, useTestDatabase } from "./setup.m
 await useTestDatabase();
 const visitor = await import("../app/actions.js");
 const owner = await import("../app/gestion/actions.js");
-const { confirmEmail } = await import("../lib/server/accounts.js");
 const { joinAffiliates } = await import("../lib/server/affiliates.js");
 const { logIn, logOut } = await import("../lib/server/auth.js");
 const { cancelBooking, createBooking } = await import("../lib/server/bookings.js");
 const { commissionLines, setRate, sumOf } = await import("../lib/server/commissions.js");
 const { addDays, today } = await import("../lib/dates.js");
 const { get, run, tx } = await import("../lib/server/db.js");
+const { mailCancelled, mailDue, mailWelcome } = await import("../lib/server/mail.js");
 const { saveSettings } = await import("../lib/server/settings.js");
 
 /* ---------- people and bookings ---------- */
@@ -29,17 +29,13 @@ const form = (values) => {
 const rate = (userId, type, value) => tx((q) => setRate(q, admin, userId, null, { rate_type: type, rate_value: value }));
 const asOwner = () => logIn("admin@test.local", PASSWORD);
 
-async function ask(lang, { confirmed = true } = {}) {
-  const person = { name: "Nadia <b>Affiliée</b>", email: `${lang}@affilie.test`, phone: "0622222222", city: "Salé", bank: RIB, password: "mot de passe nadia", lang };
-  const { secret } = await joinAffiliates(person);
-  if (confirmed) await confirmEmail(secret, person.password);
-  return get("SELECT id, email FROM users WHERE email = ?", person.email);
-}
-async function accepted(lang, options) {
-  const person = await ask(lang, options);
+// Signs up like on the site, then the owner logs in for the rest of the test
+async function joined(lang) {
+  const { id } = await joinAffiliates({ name: "Nadia <b>Affiliée</b>", email: `${lang}@affilie.test`, phone: `06222222${["fr", "en", "es", "ar"].indexOf(lang)}2`, password: "mot de passe nadia", lang });
+  await run("UPDATE affiliates SET bank = ? WHERE user_id = ?", RIB, id);
+  await mailWelcome(id);
   await asOwner();
-  await owner.decideAffiliate(person.id, "active");
-  return { ...person, ...(await get("SELECT code FROM users WHERE id = ?", person.id)) };
+  return get("SELECT id, email, code FROM users WHERE id = ?", id);
 }
 
 let week = 0;
@@ -69,48 +65,39 @@ beforeEach(async () => {
 
 /* ---------- account accepted ---------- */
 
-test("compte validé : un e-mail avec le code, le lien et l’espace, jamais le RIB", async () => {
-  const nadia = await accepted("fr");
+test("bienvenue : un e-mail avec le code, le taux, le lien et l’espace, jamais le RIB, une seule fois", async () => {
+  await asOwner();
+  await tx((q) => setRate(q, admin, null, null, { rate_type: "percent", rate_value: 1500 }));
+  const nadia = await joined("fr");
+  await mailWelcome(nadia.id);
   const [mail, ...more] = await sent();
   assert.deepEqual([mail.to, mail.replyTo, mail.subject, more], [nadia.email, "agence@test.local", "Bienvenue, votre compte affilié est actif", []]);
-  for (const part of [`Votre code : ${nadia.code}\n`, `Votre lien à partager\n${site}/?ref=${nadia.code}\n`, `${site}/affilie\n`]) assert.ok(mail.text.includes(part), part);
-  assert.ok(!mail.text.includes("Votre taux"), "pas encore de taux : la ligne n’est pas écrite");
+  for (const part of [`Votre code : ${nadia.code}\nVotre taux : 15 %\n`, `Votre lien à partager\n${site}/?ref=${nadia.code}\n`, `${site}/affilie\n`]) assert.ok(mail.text.includes(part), part);
   for (const secret of [RIB, "<b>", "Affiliée"]) assert.ok(!`${mail.text}${mail.html}`.includes(secret), secret);
 });
 
-test("refusé, suspendu, réactivé : chaque décision a son e-mail, une seule fois, et seul le propriétaire décide", async () => {
-  const [a, b] = [await ask("fr"), await ask("en")];
+test("suspendu, réactivé : chaque décision a son e-mail, une seule fois, et seul le propriétaire décide", async () => {
+  const [a, b] = [await joined("fr"), await joined("en")];
   await logIn("carim@test.local", PASSWORD);
-  await assert.rejects(() => owner.decideAffiliate(a.id, "active"), { message: "redirect /gestion" });
+  await assert.rejects(() => owner.decideAffiliate(a.id, "suspended"), { message: "redirect /gestion" });
   await asOwner();
-  assert.deepEqual(await sent(), []);
+  assert.deepEqual((await sent()).map((m) => [m.to, m.subject]), [[b.email, "Your affiliate account is open | HelloRabat"], [a.email, "Bienvenue, votre compte affilié est actif"]], "dans sa langue");
   const decide = async (id, status) => {
     await owner.decideAffiliate(id, status);
     return (await sent()).map((m) => [m.to, m.subject]);
   };
-  assert.deepEqual(await decide(a.id, "refused"), [[a.email, "Votre demande d'affiliation HelloRabat"]]);
-  assert.deepEqual(await decide(b.id, "active"), [[b.email, "Your affiliate account is open | HelloRabat"]], "dans sa langue, comme avant");
-  assert.deepEqual(await decide(b.id, "active"), [], "un second clic");
+  assert.deepEqual(await decide(b.id, "active"), [], "déjà actif");
+  assert.deepEqual(await decide(b.id, "refused"), [], "le propriétaire ne refuse plus personne, il suspend");
   assert.deepEqual(await decide(b.id, "suspended"), [[b.email, "Votre compte affilié est suspendu"]]);
   assert.deepEqual(await decide(b.id, "active"), [[b.email, "Your affiliate account is open | HelloRabat"]]);
-  assert.deepEqual(await decide(a.id, "active"), [[a.email, "Bienvenue, votre compte affilié est actif"]]);
   await decide(a.id, "suspended");
   assert.deepEqual(await decide(a.id, "active"), [[a.email, "Votre compte affilié est de nouveau actif"]]);
-});
-
-test("adresse jamais confirmée : rien ne lui est écrit, ni compte, ni réservation, ni paiement", async () => {
-  const nadia = await accepted("fr", { confirmed: false });
-  await rate(nadia.id, "percent", 1000);
-  await over(await book(nadia.id, { email: "" }));
-  await owner.assignReferrer((await book(null, { email: "" })).id, null, form({ referrer: nadia.id }));
-  assert.equal(plain((await pay(nadia.id)).ok), "120 DH marqués comme payés.", "et le propriétaire ne lit pas qu’un e-mail part");
-  assert.deepEqual(await sent(), []);
 });
 
 /* ---------- a booking ---------- */
 
 test("réservation par le lien : le client, l’agence et l’affilié ont chacun leur e-mail", async () => {
-  const nadia = await accepted("fr");
+  const nadia = await joined("fr");
   await rate(nadia.id, "percent", 1000);
   await sent();
   await logOut();
@@ -130,7 +117,7 @@ test("réservation par le lien : le client, l’agence et l’affilié ont chacu
 });
 
 test("réservation faite par l’affilié pour son client : il y retrouve le nom du client", async () => {
-  const nadia = await accepted("fr");
+  const nadia = await joined("fr");
   await rate(nadia.id, "fixed", 20000);
   await sent();
   await logIn(nadia.email, "mot de passe nadia");
@@ -150,7 +137,7 @@ test("réservation sans affilié : les deux mêmes e-mails qu’avant", async ()
 });
 
 test("attribution corrigée : la nouvelle personne est prévenue, pas l’ancienne, et une seule fois", async () => {
-  const nadia = await accepted("fr");
+  const nadia = await joined("fr");
   await rate(nadia.id, "percent", 500);
   await sent();
   const b = await book(people.omar);
@@ -168,7 +155,7 @@ test("attribution corrigée : la nouvelle personne est prévenue, pas l’ancien
 /* ---------- a payment ---------- */
 
 test("commission payée : montant, date, mode et référence, jamais le RIB ni le client", async () => {
-  const nadia = await accepted("fr");
+  const nadia = await joined("fr");
   await rate(nadia.id, "percent", 1000);
   await sent();
   const [a, b] = [await book(nadia.id), await book(nadia.id)];
@@ -184,7 +171,7 @@ test("commission payée : montant, date, mode et référence, jamais le RIB ni l
 });
 
 test("paiement avec une retenue : le montant annoncé est celui qui est versé. Tout retenu : pas d’e-mail", async () => {
-  const nadia = await accepted("fr");
+  const nadia = await joined("fr");
   await rate(nadia.id, "percent", 1000);
   const [gone, next] = [await book(nadia.id), await book(nadia.id, { price: 3150 })];
   await over(gone);
@@ -203,7 +190,7 @@ test("paiement avec une retenue : le montant annoncé est celui qui est versé. 
 });
 
 test("compte suspendu : ce qui lui est dû est payé et annoncé, sans lien vers un espace fermé", async () => {
-  const nadia = await accepted("fr");
+  const nadia = await joined("fr");
   await rate(nadia.id, "percent", 1000);
   await over(await book(nadia.id));
   await owner.decideAffiliate(nadia.id, "suspended");
@@ -229,22 +216,25 @@ test("corriger un paiement ou une réservation déjà terminée n’écrit à pe
 
 test("chacun dans sa langue, avec les adresses de cette langue", async () => {
   const expected = {
-    en: ["Your affiliate account is open", "New booking", "Commission: 120 DH (10% on 1,200 DH)", "Commission paid: 120 DH", "Means: Bank transfer", "/en/affilie"],
-    es: ["Tu cuenta de afiliado está abierta", "Nueva reserva", "Comisión: 120 DH (10 % sobre 1200 DH)", "Comisión pagada: 120 DH", "Medio: Transferencia bancaria", "/es/affilie"],
-    ar: ["حسابك كشريك مفتوح", "حجز جديد", "العمولة: ", "تم دفع العمولة: ", "الطريقة: تحويل بنكي\nالمرجع: VIR-118", "/ar/affilie"],
+    en: ["Your affiliate account is open", "New booking", "Commission earned", "Booking cancelled", "Commission: 120 DH (10% on 1,200 DH)", "Commission paid: 120 DH", "Means: Bank transfer", "/en/affilie"],
+    es: ["Tu cuenta de afiliado está abierta", "Nueva reserva", "Comisión ganada", "Reserva cancelada", "Comisión: 120 DH (10 % sobre 1200 DH)", "Comisión pagada: 120 DH", "Medio: Transferencia bancaria", "/es/affilie"],
+    ar: ["حسابك كشريك مفتوح", "حجز جديد", "عمولة مكتسبة", "تم إلغاء حجز", "العمولة: ", "تم دفع العمولة: ", "الطريقة: تحويل بنكي\nالمرجع: VIR-118", "/ar/affilie"],
   };
   const { mailReferrer } = await import("../lib/server/mail.js");
-  for (const [lang, [open, booking, commission, paid, means, space]] of Object.entries(expected)) {
-    const person = await accepted(lang);
+  for (const [lang, parts] of Object.entries(expected)) {
+    const person = await joined(lang);
     await rate(person.id, "percent", 1000);
-    const b = await book(person.id);
+    const [b, gone] = [await book(person.id), await book(person.id, { email: "" })];
     await mailReferrer(b);
+    await mailCancelled(gone, {});
     await over(b);
+    await mailDue((await commissionLines(person.id)).find((l) => l.booking_id === b.id));
     await pay(person.id);
     const mails = await sent();
-    assert.equal(mails.length, 3, lang);
+    assert.equal(mails.length, 5, lang);
     const text = mails.map((m) => `${m.subject}\n${m.text}`).join("\n");
-    for (const part of [open, booking, commission, paid, means, `${site}${space}`]) assert.ok(text.includes(part), `${lang} : ${part}\n${text}`);
+    for (const part of [...parts.slice(0, -1), `${site}${parts.at(-1)}`]) assert.ok(text.includes(part), `${lang} : ${part}\n${text}`);
+    assert.ok(!text.includes("Client Discret"), lang);
     assert.doesNotMatch(text, /undefined|null|NaN|\{\w+\}|\[object/, lang);
     assert.ok(!text.includes("Bonjour"), lang);
   }

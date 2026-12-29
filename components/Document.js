@@ -19,6 +19,7 @@ export default async function Document({ lang, children }) {
     { href: href(lang, "/services"), label: t.nav.services },
     { href: href(lang, "/galerie"), label: t.nav.gallery },
     { href: href(lang, "/contact"), label: t.nav.contact },
+    ...(user || affiliate ? [] : [{ href: href(lang, "/devenir-affilie"), label: t.nav.join }]),
   ];
   const account = user ? { href: "/gestion", label: t.footer.team }
     : affiliate ? { href: href(lang, "/affilie"), label: t.nav.affiliate }

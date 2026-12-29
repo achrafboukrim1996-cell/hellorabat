@@ -5,12 +5,11 @@ import Icon from "@/components/gestion/Icon";
 import TaskList from "@/components/gestion/TaskList";
 import { Card, Head, Tag, monthName, shortDay } from "@/components/gestion/ui";
 import { addDays, addMonths, today } from "@/lib/dates";
-import { centimes, money, pickRate } from "@/lib/pricing";
-import { waitingAffiliates } from "@/lib/server/affiliates";
+import { centimes, money } from "@/lib/pricing";
 import { listApartments, withAccess } from "@/lib/server/apartments";
 import { requireUser } from "@/lib/server/auth";
 import { backupState } from "@/lib/server/backup";
-import { allRates, dueToAll, feeSql } from "@/lib/server/commissions";
+import { earnedDuring, feeSql } from "@/lib/server/commissions";
 import { all, get } from "@/lib/server/db";
 import { mailReady } from "@/lib/server/mail";
 import { getSettings } from "@/lib/server/settings";
@@ -19,20 +18,14 @@ import { listTasks, taskStaff } from "@/lib/server/tasks";
 export const metadata = { title: "Accueil" };
 
 async function reminders() {
-  const [settings, apartments, waiting, rates, people, { last, downloaded }, booked, access] = await Promise.all([
-    getSettings(), listApartments(), waitingAffiliates(), allRates(), all("SELECT id FROM users WHERE role IN ('commercial', 'courtier') AND active = 1"),
-    backupState(), get("SELECT 1 AS ok FROM bookings LIMIT 1"), withAccess(),
-  ]);
+  const [settings, apartments, { last, downloaded }, booked, access] = await Promise.all([getSettings(), listApartments(), backupState(), get("SELECT 1 AS ok FROM bookings LIMIT 1"), withAccess()]);
   const olderThan = (days, moment) => Date.now() - Date.parse(moment) > days * 86400000;
-  const usual = rates.some((r) => !r.user_id && !r.apartment_id);
   const online = apartments.filter((a) => a.status === "online");
   // What the e-mails before the arrival and the departure still need. One line only, whatever the number of apartments.
   const silent = mailReady() ? online.filter((a) => !access.has(a.id) || !a.check_out) : [];
   const [next] = silent;
   const about = (a, tab) => `/gestion/appartements/${a.id}?onglet=${tab}`;
   return [
-    waiting > 0 && [waiting === 1 ? "Une personne demande à devenir affiliée." : `${waiting} personnes demandent à devenir affiliées.`, "/gestion/affilies"],
-    !usual && people.some((p) => !pickRate(rates, p.id).rate_value) && ["Réglez le taux de commission par défaut : pour l’instant, une personne sans taux personnel ne gagne rien.", "/gestion/commissions/taux"],
     !mailReady() && ["Les e-mails automatiques ne partent pas encore. En attendant, regardez les nouvelles réservations ici et envoyez la confirmation par WhatsApp.", "/gestion/reglages"],
     !settings.whatsapp && ["Ajoutez le numéro WhatsApp de l’agence pour afficher le bouton sur le site.", "/gestion/reglages"],
     !settings.email && ["Ajoutez l’e-mail de l’agence pour recevoir les réservations et les messages.", "/gestion/reglages"],
@@ -49,7 +42,7 @@ async function Admin({ user }) {
   const now = today();
   const month = now.slice(0, 7);
   const first = addMonths(`${month}-01`, -5);
-  const [warnings, tasks, staff, months, unpaid, due, latest] = await Promise.all([
+  const [warnings, tasks, staff, months, unpaid, earned, latest] = await Promise.all([
     reminders(),
     listTasks(user, now, now),
     taskStaff(),
@@ -57,7 +50,7 @@ async function Admin({ user }) {
       `SELECT substr(check_in, 1, 7) AS month, COUNT(*) AS bookings, SUM(nights) AS nights, SUM(total) AS total, SUM(CASE WHEN paid = 1 THEN total ELSE 0 END) AS paid, SUM(${feeSql}) AS commission
        FROM bookings b WHERE status = 'confirmed' AND check_in >= ? GROUP BY substr(check_in, 1, 7) ORDER BY month`, first),
     get("SELECT COUNT(*) AS n, COALESCE(SUM(total), 0) AS total FROM bookings WHERE status = 'confirmed' AND paid = 0"),
-    dueToAll(),
+    earnedDuring(month),
     all("SELECT b.id, b.guest_name, b.check_in, b.check_out, b.total, b.status, b.source, a.name AS apartment FROM bookings b JOIN apartments a ON a.id = b.apartment_id ORDER BY b.id DESC LIMIT 5"),
   ]);
   const current = months.find((m) => m.month === month) ?? { bookings: 0, nights: 0, total: 0 };
@@ -74,7 +67,7 @@ async function Admin({ user }) {
         <div><dt>Arrivées ce mois</dt><dd>{current.bookings}</dd></div>
         <div><dt>Revenus ce mois</dt><dd>{money(current.total)}</dd></div>
         <div><dt>Reste à encaisser</dt><dd>{money(unpaid.total)}</dd></div>
-        <div><dt>Commissions à payer</dt><dd>{centimes(due)}</dd></div>
+        <div><dt>Commissions acquises ce mois</dt><dd>{centimes(earned)}</dd></div>
       </dl>
       <div className="g-cols">
         <Card title="À faire"><TaskList tasks={tasks} user={user} staff={staff} empty="Rien à faire aujourd’hui." /></Card>

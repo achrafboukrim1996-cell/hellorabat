@@ -49,7 +49,7 @@ export async function LoginPage({ lang }) {
         <p className="account-links">
           <Link className="link" href={href(lang, "/mot-de-passe")}>{w.forgot}</Link>
           <Link className="link" href={href(lang, "/inscription")}>{w.create}</Link>
-          <Link className="link" href={href(lang, "/devenir-affilie")}>{t.footer.affiliate}</Link>
+          <Link className="link" href={href(lang, "/devenir-affilie")}>{t.nav.join}</Link>
         </p>
       </AccountForm>
     </Shell>

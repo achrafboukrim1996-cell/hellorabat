@@ -7,9 +7,10 @@ await useTestDatabase();
 const actions = await import("../app/gestion/actions.js");
 const { addDays, addMonths, today } = await import("../lib/dates.js");
 const { centimes, commissionOf, decimal, pickRate, rateText } = await import("../lib/pricing.js");
+const { joinAffiliates } = await import("../lib/server/affiliates.js");
 const { logIn, logOut } = await import("../lib/server/auth.js");
 const { attributionLog, cancelBooking, changeBooking, createBooking, getBooking, setReferrer } = await import("../lib/server/bookings.js");
-const { allRates, bookingLines, commissionLines, commissionTotals, dueToAll, payCommissions, ratesOf, setRate } = await import("../lib/server/commissions.js");
+const { allRates, bookingLines, commissionLines, commissionTotals, earnedDuring, payCommissions, ratesOf, setRate } = await import("../lib/server/commissions.js");
 const { all, get, run, tx } = await import("../lib/server/db.js");
 const { statement } = await import("../lib/server/statement.js");
 
@@ -168,17 +169,19 @@ test("sans affilié : aucune commission, à aucun moment", async () => {
 
 /* ---------- statuses ---------- */
 
-test("en attente pendant le séjour, due le jour du départ, payée ensuite", async () => {
+test("en attente pendant le séjour, acquise le jour du départ, payée si le propriétaire le note", async () => {
   const b = await book(people.carim);
   const state = async () => (await summary(b.id))[0][3];
   await run("UPDATE bookings SET check_in = ?, check_out = ? WHERE id = ?", addDays(today(), -2), addDays(today(), 1), b.id);
   assert.equal(await state(), "pending");
-  assert.equal(await dueToAll(), 0);
+  assert.equal(await earnedDuring(today().slice(0, 7)), 0);
   assert.deepEqual(await payAll(people.carim), { error: "Cochez au moins une commission à payer." }, "rien n’est payé avant la fin du séjour");
   await run("UPDATE bookings SET check_out = ? WHERE id = ?", today(), b.id);
   assert.equal(await state(), "due");
-  assert.equal(await dueToAll(), 12000);
+  assert.equal(await earnedDuring(today().slice(0, 7)), 12000);
+  assert.equal(await earnedDuring("2020-01"), 0);
   assert.equal((await payAll(people.carim)).amount, 12000);
+  assert.equal(await earnedDuring(today().slice(0, 7)), 12000, "payée ou non, elle reste acquise");
   assert.equal(await state(), "paid");
   assert.deepEqual(await totals(people.carim), { due: 0, pending: 0, paid: 12000 });
   assert.deepEqual({ ...(await get("SELECT user_id, paid_on, amount, created_by FROM commission_payments")) }, { user_id: people.carim, paid_on: today(), amount: 12000, created_by: people.admin });
@@ -330,6 +333,20 @@ test("seul le propriétaire règle les taux, paie et change une réservation", a
   assert.equal(cookieJar.get("hellorabat-session"), undefined);
 });
 
+test("le taux par défaut se change, sans toucher aux réservations d’avant, mais ne se retire pas", async () => {
+  await rate(null, null, percent(1500));
+  const { id } = await joinAffiliates({ name: "Nora Nouvelle", email: "nora@test.local", phone: "0655555555", password: "mot de passe nora", lang: "fr" });
+  const old = await book(id);
+  assert.equal(old.fee, 18000);
+  await logIn("admin@test.local", PASSWORD);
+  assert.ok((await actions.removeRate(null, null)).error);
+  assert.equal((await allRates()).find((r) => r.user_id === null).rate_value, 1500);
+  assert.ok((await actions.saveRate(null, null, form({ rate_type: "percent", rate_value: "12" }))).ok);
+  assert.deepEqual([(await getBooking(old.id)).fee, (await book(id)).fee], [18000, 14400]);
+  assert.ok((await actions.saveRate(id, null, form({ rate_type: "percent", rate_value: "20" }))).ok);
+  assert.deepEqual([(await getBooking(old.id)).fee, (await book(id)).fee, (await book(people.carim)).fee], [18000, 24000, 12000], "le sien, et personne d’autre");
+});
+
 test("saisie d’un taux : virgule, unité, limites", async () => {
   await logIn("admin@test.local", PASSWORD);
   const type = async (rate_value, rate_type = "percent") => {
@@ -384,7 +401,9 @@ test("relevé : ses lignes seulement, sommes exactes", async () => {
   const other = await book(people.omar);
   const text = await (await statement({ id: people.carim, name: "Carim Commercial", code: "CARIM222" })).text();
   assert.ok(text.includes(waiting.ref) && !text.includes(other.ref));
-  assert.match(text, /;1200;12,55.%;150,60;À payer;/);
+  assert.match(text, /;1200;12,55.%;150,60;Acquise;/);
   assert.match(text, new RegExp(`${gone.ref};.*;0;Annulée;`));
-  assert.match(text, /En attente \(DH\);150,60\r\nÀ payer \(DH\);150,60\r\nPayé \(DH\);0/);
+  assert.match(text, /En attente \(DH\);150,60\r\nAcquis \(DH\);150,60\r\n$/);
+  await payAll(people.carim);
+  assert.match(await (await statement({ id: people.carim, name: "Carim Commercial", code: "CARIM222" })).text(), /Acquis \(DH\);150,60\r\nDont payé \(DH\);150,60/);
 });

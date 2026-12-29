@@ -7,7 +7,7 @@ Voici le résumé de votre activité avec HelloRabat.
 Réservations : {{month_bookings}}
 Chiffre d'affaires apporté : {{month_revenue}}
 Commissions en attente : {{commissions_pending}}
-Commissions dues : {{commissions_due}}
+Commissions acquises : {{commissions_due}}
 Commissions payées : {{commissions_paid}}
 
 Télécharger mon relevé : {{statement_url}}

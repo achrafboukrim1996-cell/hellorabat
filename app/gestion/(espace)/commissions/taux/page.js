@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { removeRate, saveRate } from "@/app/gestion/actions";
+import { saveRate } from "@/app/gestion/actions";
 import ActionForm from "@/components/gestion/ActionForm";
 import ApartmentRates from "@/components/gestion/ApartmentRates";
 import CommissionTabs from "@/components/gestion/CommissionTabs";
@@ -25,9 +25,8 @@ export default async function Page() {
     <>
       <Head title="Taux de commission" />
       <CommissionTabs current="/taux" />
-      <Card side title="Taux par défaut" note="Pour toutes les personnes et tous les appartements qui n’ont pas leur propre taux. La commission se calcule sur le séjour, sans le ménage.">
-        <ActionForm action={saveRate.bind(null, null)} className="g-form"><Rate key={usual?.updated_at} rate={usual} hint={usual ? undefined : "Pas encore réglé : sans autre taux, la commission est de 0 %."} /><Save /></ActionForm>
-        {usual && <ActionForm action={removeRate.bind(null, null, null)}><button className="g-link is-danger">Retirer le taux par défaut</button></ActionForm>}
+      <Card side title="Taux par défaut" note="Celui de chaque nouvel affilié, et de toutes les personnes et tous les appartements qui n’ont pas leur propre taux. Un changement s’applique aux prochaines réservations. La commission se calcule sur le séjour, sans le ménage.">
+        <ActionForm action={saveRate.bind(null, null)} className="g-form"><Rate key={usual?.updated_at} rate={usual} /><Save /></ActionForm>
       </Card>
       <Card side title="Taux par appartement" note="Pour les personnes sans taux personnel.">
         <ApartmentRates rates={rates.filter((r) => !r.user_id)} apartments={apartments} />

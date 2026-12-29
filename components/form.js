@@ -21,6 +21,7 @@ export function useForm(action, find) {
     e.preventDefault();
     if (pending) return;
     const data = new FormData(e.currentTarget);
+    data.set("temps", Math.round(performance.now())); // since the site was opened: a robot has no time to spare
     setEdited(false);
     startTransition(() => run(data));
   }

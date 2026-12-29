@@ -1,11 +1,12 @@
 #!/bin/bash
 # Run on the server by GitHub (.github/workflows/site.yml): puts a new version in place, then restarts the site.
-# Usage: serveur.sh site.tar.gz /home/account/hellorabat
-# Only the names listed below are replaced. The database and the photos (DATA_DIR) are never touched.
+# Usage: serveur.sh site.tar.gz /home/account/hellorabat /home/account/hellorabat-data
+# Only the names listed below are replaced. The database and the photos (the third folder) are never touched: the database is only copied first.
 set -eo pipefail
 
 package=$1
 root=$2
+data=${3:?the folder of the database is needed}
 names=".next app components lib public scripts jsconfig.json next.config.mjs server.js"
 
 mkdir -p "$root/tmp"
@@ -21,6 +22,9 @@ for activate in "$HOME/nodevenv/$(basename "$root")"/*/bin/activate; do
   if [ -f "$activate" ]; then . "$activate"; fi
 done
 node -e 'if (!process.getBuiltinModule?.("node:sqlite")) process.exit(1)' || { echo "Node.js 22.13 or later is needed, found $(node -v)"; exit 1; }
+
+# Without a good copy of the database, nothing changes
+node --no-warnings "$new/scripts/sauvegarde.mjs" copier "$data"
 
 # The packages are installed again only when their list has changed
 cp "$new/package.json" "$new/package-lock.json" "$root/"

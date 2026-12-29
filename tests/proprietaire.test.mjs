@@ -9,7 +9,7 @@ const { addDays, addMonths, today } = await import("../lib/dates.js");
 const { logIn, logOut } = await import("../lib/server/auth.js");
 const { setAffiliateStatus } = await import("../lib/server/affiliates.js");
 const { cancelBooking, createBooking, setReferrer } = await import("../lib/server/bookings.js");
-const { commissionLines, correctPayment, dueToAll, everyLine, payCommissions, paymentsTo, ranking, setRate } = await import("../lib/server/commissions.js");
+const { commissionLines, correctPayment, earnedDuring, everyLine, payCommissions, paymentsTo, ranking, setRate } = await import("../lib/server/commissions.js");
 const { all, get, run, tx } = await import("../lib/server/db.js");
 const { journal, journalFile, readKind } = await import("../lib/server/journal.js");
 const { allCommissions, rankingFile, readRanking, statement } = await import("../lib/server/statement.js");
@@ -115,12 +115,11 @@ test("ancien paiement sans mode : affiché tel quel, puis complété", async () 
   assert.deepEqual([flat(line.before), flat(line.after)], ["50 DH le 5 mai 2025", "50 DH le 5 mai 2025, Espèces"]);
 });
 
-test("à payer : la retenue de l’un ne cache pas ce qui est dû à l’autre", async () => {
-  const gone = await book(people.carim);
-  await payAll(people.carim);
-  await cancelBooking(gone.id, admin);
+test("acquis ce mois : tout le monde, sans ce qui est annulé ni ce qui est en attente", async () => {
+  await cancelBooking((await book(people.carim)).id, admin);
+  await book(people.carim, { over: false });
   await book(omar.id);
-  assert.equal(await dueToAll(), 12000);
+  assert.equal(await earnedDuring(addDays(today(), -1).slice(0, 7)), 12000);
 });
 
 /* ---------- ranking ---------- */

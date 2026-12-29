@@ -9,7 +9,7 @@ import { joinAffiliates, readBank, saveOwnDetails } from "@/lib/server/affiliate
 import { clientIp, currentAffiliate, currentClient, logIn, logOut, openSession, requireAffiliate, tooMany } from "@/lib/server/auth";
 import { createBooking } from "@/lib/server/bookings";
 import { get, nowIso, run } from "@/lib/server/db";
-import { mailAccount, mailBooking, mailContact, mailJoined, mailReady } from "@/lib/server/mail";
+import { mailAccount, mailBooking, mailContact, mailReady, mailWelcome } from "@/lib/server/mail";
 import { checkPassword, hashPassword } from "@/lib/server/password";
 import { referrerOfVisitor } from "@/lib/server/referral";
 
@@ -35,6 +35,7 @@ export async function reserve(_, data) {
   const affiliate = await currentAffiliate();
   const agent = affiliate?.status === "active" ? affiliate : null;
   if (field("agent", 1) && !agent) return "login"; // logged out since the page was opened: better to say so than to lose their commission
+  const opened = await referrerOfVisitor();
   const { booking, error } = await createBooking({
     apartmentId: apartment.id,
     from: field("from", 10),
@@ -47,8 +48,9 @@ export async function reserve(_, data) {
     note: field("note", 1000),
     payment: field("payment", 10) === "transfer" ? "transfer" : "cash",
     lang,
-    referrerId: agent?.id ?? (await referrerOfVisitor()),
-    clientId: (await currentClient())?.id ?? null,
+    referrerId: agent?.id ?? opened,
+    linkId: opened,
+    clientId: agent ? null : (await currentClient())?.id ?? null,
     expected: Number(field("total", 12)),
     source: "site",
     user: agent,
@@ -91,7 +93,7 @@ export async function login(_, data) {
   const account = await logIn(email, secretOf(data));
   if (account.error === "unverified" && mayMail(email)) {
     const secret = await newLink("email", account.who, account.id);
-    after(() => mailAccount(account.who === "affiliate" ? "affiliate" : "email", email, lang, `/confirmer?jeton=${secret}`));
+    after(() => mailAccount("email", email, lang, `/confirmer?jeton=${secret}`));
   }
   return account.error ?? enter(account, lang);
 }
@@ -120,7 +122,6 @@ export async function confirmAccount(_, data) {
   const account = await confirmEmail(secretOf(data, "secret"), secretOf(data));
   if (account.error) return account.error === "password" ? "wrongPassword" : account.error;
   await openSession(account);
-  if (account.waiting) after(() => mailJoined(account.id));
   return enter(account, langFrom(data.get("lang")));
 }
 
@@ -149,40 +150,36 @@ export async function savePassword(_, data) {
 
 /* ---------- affiliates ---------- */
 
-// Phone, town and bank details are asked in two forms. Gives { error }, a key of the dictionary, or the values.
-function readDetails(data) {
-  const field = reader(data);
-  const [phone, city, bank] = [field("phone", 40), field("city", 60), readBank(field("bank", 60))];
-  if (phone.replace(/\D/g, "").length < 8) return { error: "phone" };
-  if (city.length < 2) return { error: "city" };
-  if (bank === null) return { error: "bank" };
-  return { phone, city, bank };
-}
+const phoneOk = (phone) => phone.replace(/\D/g, "").length >= 8;
 
-// Only ever makes a request: the owner accepts it, and no field can say otherwise
-export async function askAffiliation(_, data) {
+// Opens the account and the space at once: nobody has to accept it and no e-mail has to arrive.
+// The rate and the status are never read from the form.
+export async function becomeAffiliate(_, data) {
   const field = reader(data);
-  const [name, email, password, lang] = [field("name", 80), emailOf(data), secretOf(data), langFrom(field("lang", 5))];
-  if (!mailReady()) return "closed";
+  const [name, email, phone, password, lang] = [field("name", 80), emailOf(data), field("phone", 40), secretOf(data), langFrom(field("lang", 5))];
   if (name.length < 2) return "name";
-  const details = readDetails(data);
-  if (details.error === "phone") return "phone";
   if (!emailOk(email)) return "email";
-  if (details.error) return details.error;
+  if (!phoneOk(phone)) return "phone";
   if (password.length < MIN_PASSWORD) return "short";
-  if (field("website", 10) || tooMany(`account ${await clientIp()}`, 8, 30) || !mayMail(email)) return "busy";
-  const { secret } = await joinAffiliates({ name, email, password, lang, ...details });
-  after(() => (secret ? mailAccount("affiliate", email, lang, `/confirmer?jeton=${secret}`) : mailAccount("known", email, lang, "/connexion")));
-  return "sent";
+  if (field("terms", 2) !== "on") return "terms";
+  // Robots fill in the hidden field, or send the form without opening the page or in less time than anybody needs to type
+  if (field("website", 10) || !(Number(field("temps", 12)) > 1200) || tooMany(`account ${await clientIp()}`, 8, 30) || tooMany("affiliates", 100, 60)) return "busy";
+  const account = await joinAffiliates({ name, email, phone, password, lang, guest: await currentClient() });
+  if (account.error) return account.error;
+  await openSession({ who: "affiliate", ...account });
+  after(() => mailWelcome(account.id));
+  return enter({ who: "affiliate" }, lang);
 }
 
 export async function saveAffiliateDetails(_, data) {
   const me = await requireAffiliate(langFrom(data.get("lang")));
-  const details = readDetails(data);
-  if (details.error) return details.error;
-  await saveOwnDetails(me, details);
+  const field = reader(data);
+  const [phone, city, bank] = [field("phone", 40), field("city", 60), readBank(field("bank", 60))];
+  if (!phoneOk(phone)) return "phone";
+  if (bank === null) return "bank";
+  const error = await saveOwnDetails(me, { phone, city, bank });
   revalidatePath("/", "layout");
-  return "saved";
+  return error ?? "saved";
 }
 
 export async function saveAffiliatePassword(_, data) {
@@ -191,6 +188,10 @@ export async function saveAffiliatePassword(_, data) {
   const { password } = await get("SELECT password FROM users WHERE id = ?", me.id);
   if (!(await checkPassword(secretOf(data, "current"), password))) return "current";
   if (secretOf(data).length < MIN_PASSWORD) return "short";
-  await run("UPDATE users SET password = ? WHERE id = ?", await hashPassword(secretOf(data)), me.id);
+  const hash = await hashPassword(secretOf(data));
+  await run("UPDATE users SET password = ? WHERE id = ?", hash, me.id);
+  // Somebody who is also a guest keeps one password for both
+  const guest = await currentClient();
+  if (guest?.email === me.email) await run("UPDATE clients SET password = ? WHERE id = ?", hash, guest.id);
   return "saved";
 }

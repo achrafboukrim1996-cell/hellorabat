@@ -139,7 +139,7 @@ test("relevé pour Excel : le même filtre que la liste, jamais les autres, jama
   const march = await files(omar, { periode: "2025-03" });
   assert.ok(march.includes(old.ref) && !march.includes(next.ref));
   assert.match(march, /;Mars 2025\r\n/);
-  assert.match(march, /En attente \(DH\);0\r\nÀ payer \(DH\);120\r\nPayé \(DH\);0/);
+  assert.match(march, /En attente \(DH\);0\r\nAcquis \(DH\);120\r\n$/);
   // Somebody else's number in the address changes nothing
   assert.ok(!(await files(omar, { id: String(people.carim), user: String(people.carim) })).includes(other.ref));
 });

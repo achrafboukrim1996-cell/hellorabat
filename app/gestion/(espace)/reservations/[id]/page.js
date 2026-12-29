@@ -101,7 +101,7 @@ export default async function Page({ params }) {
             {lines.map((l) => (
               <li key={l.id}>
                 <span>{l.person} : <strong>{centimes(earned(l))}</strong>{l.kind === "booking" && l.state !== "cancelled" && ` (${l.rate_type === "fixed" ? "montant fixe" : `${rateText(l.rate_type, l.rate_value)} sur ${centimes(l.base)}`})`}{l.kind === "adjustment" && <small className="g-why">{notes[l.note]}</small>}</span>
-                <span className="g-soft">{l.state === "paid" ? `${l.amount < 0 ? "Déduite" : "Payée"}, ${day(l.paid_on)}` : l.state === "pending" ? "À payer après le séjour" : l.note === "moved" && l.kind === "booking" ? "Annulée, comptée à quelqu’un d’autre" : l.amount < 0 ? "À déduire" : states[l.state]}</span>
+                <span className="g-soft">{l.state === "paid" ? `${l.amount < 0 ? "Déduite" : "Payée"}, ${day(l.paid_on)}` : l.state === "pending" ? "Acquise à la fin du séjour" : l.note === "moved" && l.kind === "booking" ? "Annulée, comptée à quelqu’un d’autre" : l.amount < 0 ? "À déduire" : states[l.state]}</span>
               </li>
             ))}
           </ul>

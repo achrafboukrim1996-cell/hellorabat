@@ -32,7 +32,7 @@ function Lines({ lines, admin, pick, past }) {
                 <td className="is-num" data-label="Montant">{!extra && centimes(l.base)}</td>
                 <td className="is-num" data-label="Taux">{!extra && label(l)}</td>
                 <td className="is-num is-end"><strong>{centimes(earned(l))}</strong></td>
-                {past && <td>{l.state === "paid" ? `${l.amount < 0 ? "Déduite" : "Payée"}, ${day(l.paid_on)}` : l.state === "due" ? "Rien à payer" : states[l.state]}</td>}
+                {past && <td>{l.state === "paid" ? `${l.amount < 0 ? "Déduite" : "Payée"}, ${day(l.paid_on)}` : states[l.state]}</td>}
               </tr>
             );
           })}
@@ -90,14 +90,14 @@ export default async function CommissionSheet({ personId, admin }) {
   const own = rates.find((r) => r.user_id === personId && !r.apartment_id);
   const link = linkOf(address, person.code);
   const linkTo = (a) => linkOf(address, person.code, `/appartements/${a.slug}`);
-  const nothing = <Empty>Aucune commission à payer.</Empty>;
+  const paid = sumOf(lines, "paid");
 
   return (
     <>
       <dl className="g-figures">
-        <div><dt>À payer</dt><dd>{centimes(owed)}</dd></div>
+        <div><dt>Total acquis</dt><dd>{centimes(owed + paid)}</dd></div>
         <div><dt>En attente, séjour à venir</dt><dd>{centimes(sumOf(lines, "pending"))}</dd></div>
-        <div><dt>Déjà payé</dt><dd>{centimes(sumOf(lines, "paid"))}</dd></div>
+        <div><dt>Paiements notés</dt><dd>{centimes(paid)}</dd></div>
         <div><dt>Taux habituel</dt><dd>{label(usual)}</dd></div>
       </dl>
 
@@ -111,24 +111,29 @@ export default async function CommissionSheet({ personId, admin }) {
         </Card>
       )}
 
-      <Card title="À payer" note={owed < 0 ? `Le total est négatif : ${centimes(-owed)} seront déduits des prochaines commissions.` : due.some((l) => l.amount < 0) ? "Les retenues sont déduites automatiquement." : "Les commissions des séjours terminés."}>
+      <Card title="Acquises" note={owed < 0 ? `Le total est négatif : ${centimes(-owed)} sont à déduire des prochaines commissions.` : "Les commissions des séjours terminés. Elles sont acquises toutes seules."}>
+        {due.length ? <Lines lines={due} admin={admin} /> : <Empty>{payments.length ? "Rien de plus que les paiements notés plus bas." : "Aucune commission acquise pour l’instant."}</Empty>}
         {/* The form stays when everything is paid, to keep the answer in view. The fields start again after each payment. */}
-        {!admin ? (due.length ? <Lines lines={due} /> : nothing) : (
-          <ActionForm action={pay.bind(null, personId)} ask="Marquer les commissions cochées comme payées ?">
-            {due.length === 0 ? nothing : !due.some((l) => l.amount > 0) ? <Lines lines={due} admin /> : (
-              <>
-                <Lines lines={due} admin pick />
-                <div key={payments[0]?.id} className="g-form is-tight g-means"><Means paid_on={today()} method={payments[0]?.method || (person.bank ? "transfer" : "cash")} /></div>
-                {person.bank && <p className="g-copy g-bank">Son RIB <code>{showBank(person.bank)}</code> <CopyButton text={person.bank} label="Copier le RIB" /></p>}
-                <PayTotal lines={due} />
-                <Save>Marquer comme payées</Save>
-              </>
-            )}
-          </ActionForm>
+        {admin && (due.some((l) => l.amount > 0) || payments.length > 0) && (
+          <details className="g-more">
+            <summary>Noter un paiement (facultatif)</summary>
+            <p className="g-note">Vous réglez cette personne en dehors du site. Le noter ici garde une trace et le lui montre dans son espace.</p>
+            <ActionForm action={pay.bind(null, personId)} ask="Noter les commissions cochées comme payées ?">
+              {due.some((l) => l.amount > 0) ? (
+                <>
+                  <Lines lines={due} admin pick />
+                  <div key={payments[0]?.id} className="g-form is-tight g-means"><Means paid_on={today()} method={payments[0]?.method || (person.bank ? "transfer" : "cash")} /></div>
+                  {person.bank && <p className="g-copy g-bank">Son RIB <code>{showBank(person.bank)}</code> <CopyButton text={person.bank} label="Copier le RIB" /></p>}
+                  <PayTotal lines={due} />
+                  <Save>Noter le paiement</Save>
+                </>
+              ) : <Empty>Aucune commission à noter.</Empty>}
+            </ActionForm>
+          </details>
         )}
       </Card>
-      {payments.length > 0 && <Card title="Paiements"><Payments payments={payments} lines={lines} admin={admin} /></Card>}
-      {pending.length > 0 && <Card title="En attente" note="À payer une fois le séjour terminé."><Lines lines={pending} admin={admin} /></Card>}
+      {payments.length > 0 && <Card title="Paiements notés"><Payments payments={payments} lines={lines} admin={admin} /></Card>}
+      {pending.length > 0 && <Card title="En attente" note="Acquises une fois le séjour terminé."><Lines lines={pending} admin={admin} /></Card>}
       {past.length > 0 && <Card title="Payées et annulées"><Lines lines={past} admin={admin} past /></Card>}
 
       {admin ? (

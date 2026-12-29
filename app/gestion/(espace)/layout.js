@@ -3,7 +3,6 @@ import { logout } from "@/app/gestion/actions";
 import Logo from "@/components/Logo";
 import Icon from "@/components/gestion/Icon";
 import Nav from "@/components/gestion/Nav";
-import { waitingAffiliates } from "@/lib/server/affiliates";
 import { can, requireUser, roles } from "@/lib/server/auth";
 import { get } from "@/lib/server/db";
 
@@ -31,10 +30,7 @@ const groups = [
 export default async function Layout({ children }) {
   const user = await requireUser();
   // What waits for an answer, shown as a number next to the section
-  const counts = {
-    messages: can(user, "messages") ? (await get("SELECT COUNT(*) AS n FROM messages WHERE read_at IS NULL")).n : 0,
-    affiliates: can(user, "affiliates") ? await waitingAffiliates() : 0,
-  };
+  const counts = { messages: can(user, "messages") ? (await get("SELECT COUNT(*) AS n FROM messages WHERE read_at IS NULL")).n : 0 };
   const items = [
     { href: "/gestion", label: "Accueil", icon: "home" },
     ...groups.flatMap((group, g) => group.filter(([section]) => can(user, section)).map(([section, href, label], i) => ({ href, label, icon: section, count: counts[section] ?? 0, first: g > 0 && i === 0 }))),

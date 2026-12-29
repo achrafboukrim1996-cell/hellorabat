@@ -6,12 +6,11 @@ import { cookieJar, flats, nextWeekday, PASSWORD, people, useTestDatabase } from
 await useTestDatabase();
 const { reserve } = await import("../app/actions.js");
 const { addDays } = await import("../lib/dates.js");
-const { confirmEmail } = await import("../lib/server/accounts.js");
 const { joinAffiliates, setAffiliateStatus } = await import("../lib/server/affiliates.js");
 const { logIn, logOut } = await import("../lib/server/auth.js");
 const { attributionLog, cancelBooking, createBooking, getBooking, setReferrer } = await import("../lib/server/bookings.js");
 const { setRate } = await import("../lib/server/commissions.js");
-const { all, get, tx } = await import("../lib/server/db.js");
+const { all, get, run, tx } = await import("../lib/server/db.js");
 const { clicksOf, linkOf, openLink, referralDays, referrerOfVisitor } = await import("../lib/server/referral.js");
 const { getSettings, saveSettings } = await import("../lib/server/settings.js");
 
@@ -131,15 +130,10 @@ test("session terminée : l’affilié est prévenu, rien n’est réservé sans
   assert.deepEqual([error, booking], ["login", undefined]);
 });
 
-test("en attente ou suspendu : ni réservation à son compte, ni lien, ni clic", async () => {
-  const lea = { name: "Lea Attente", email: "lea@test.local", phone: "0622222222", city: "Rabat", bank: "", password: "mot de passe lea", lang: "fr" };
-  await confirmEmail((await joinAffiliates(lea)).secret, lea.password);
-  const { id } = await get("SELECT id FROM users WHERE email = ?", lea.email);
+test("suspendu : ni réservation à son compte, ni lien, ni clic", async () => {
+  const lea = { name: "Lea Affiliée", email: "lea@test.local", phone: "0622222222", password: "mot de passe lea", lang: "fr" };
+  const { id } = await joinAffiliates(lea);
   await logIn(lea.email, lea.password);
-  assert.equal((await sendForm({ agent: 1 })).error, "login");
-  assert.equal((await sendForm()).booking.referrer_id, null);
-
-  await setAffiliateStatus(id, "active", admin);
   assert.equal((await sendForm({ agent: 1 })).booking.referrer_id, id);
   await logOut();
   const { code } = await get("SELECT code FROM users WHERE id = ?", id);
@@ -153,6 +147,67 @@ test("en attente ou suspendu : ni réservation à son compte, ni lien, ni clic",
   await openLink(code);
   assert.equal(await referrerOfVisitor(), people.carim, "il ne remplace pas le lien d’un autre");
   assert.equal(await clicksOf(id), 1);
+  await logIn(lea.email, lea.password);
+  assert.equal((await sendForm({ agent: 1 })).error, "login");
+  assert.equal((await sendForm({ name: "Client Test" })).booking.referrer_id, people.carim);
+  await logOut();
+});
+
+/* ---------- their own stays ---------- */
+
+test("l’affilié qui réserve pour lui-même : la réservation est faite, sans commission", async () => {
+  await run("UPDATE users SET phone = '+212 661-23-45-67' WHERE id = ?", people.omar);
+  const none = async (more, why) => {
+    const { error, booking: b } = await sendForm(more);
+    assert.equal(error, null, why);
+    assert.deepEqual([b.referrer_id, b.fee, b.status], [null, 0, "confirmed"], why);
+    assert.deepEqual(await all("SELECT id FROM commissions WHERE booking_id = ?", b.id), [], why);
+    const { action } = await get("SELECT action FROM history WHERE action LIKE ? ORDER BY id DESC", `Réservation ${b.ref} créée%`);
+    assert.match(action, /Sans commission pour Omar Courtier/, why);
+  };
+  await openLink("OMAR333");
+  await none({ phone: "06 61 23 45 67" }, "par son lien, avec son téléphone");
+  await none({ phone: "00212661234567" }, "le même numéro écrit autrement");
+  await none({ email: " OMAR@test.local " }, "par son lien, avec son e-mail");
+  assert.equal((await sendForm({ name: "Omar Courtier" })).booking.referrer_id, people.omar, "un client peut porter le même nom");
+
+  await logIn("omar@test.local", PASSWORD);
+  await none({ agent: 1, name: "  omar   COURTIER" }, "depuis son espace, à son nom");
+  await none({ agent: 1, phone: "0661234567" }, "depuis son espace, avec son téléphone");
+  await none({ phone: "0661234567", name: "Un Ami" }, "connecté, par la page ordinaire");
+  assert.equal((await sendForm({ agent: 1 })).booking.referrer_id, people.omar, "un vrai client compte toujours");
+  await logOut();
+});
+
+test("connecté à son compte client : son lien ne lui rapporte rien non plus", async () => {
+  const mina = { name: "Mina Double", email: "mina@test.local", phone: "0622222233", password: "mot de passe mina", lang: "fr" };
+  await run("INSERT INTO clients (name, email, phone, password, email_verified_at, created_at) VALUES (?, 'mina.perso@test.local', '06 22 22 22 33', ?, '2026-01-01', '2026-01-01')", mina.name, (await get("SELECT password FROM users WHERE id = ?", people.omar)).password);
+  const { code } = await get("SELECT code FROM users WHERE id = ?", (await joinAffiliates(mina)).id);
+  await openLink(code);
+  assert.equal((await logIn("mina.perso@test.local", PASSWORD)).who, "client");
+  assert.equal((await sendForm({ name: "Mina", phone: "0699999999", email: "autre@test.local" })).booking.referrer_id, null);
+  await logOut();
+});
+
+test("un affilié qui réserve pour lui par le lien d’un autre : la commission va à l’autre", async () => {
+  await openLink("CARIM222");
+  await logIn("omar@test.local", PASSWORD);
+  const { booking: b } = await sendForm({ agent: 1, phone: "0661234567" });
+  assert.deepEqual([b.referrer_id, b.fee], [people.carim, 12000]);
+  await logOut();
+});
+
+test("un commercial réserve pour l’agence : la règle ne le concerne pas", async () => {
+  const from = nextStay();
+  const { booking: b } = await createBooking({ apartmentId: flats.agdal, from, to: addDays(from, 2), guests: 2, name: "Carim Commercial", email: "carim@test.local", phone: "", payment: "cash", source: "agence", referrerId: people.carim, user: { id: people.carim, name: "Carim Commercial" } });
+  assert.equal(b.referrer_id, people.carim);
+});
+
+test("correction par le propriétaire : jamais sur le propre séjour de l’affilié", async () => {
+  const { booking: b } = await sendForm({ phone: "0661234567" });
+  assert.match(await setReferrer(b.id, people.omar, admin), /pour soi/);
+  assert.equal((await getBooking(b.id)).referrer_id, null);
+  await run("UPDATE users SET phone = '' WHERE id = ?", people.omar);
 });
 
 test("correction par le propriétaire : une seule personne, chaque changement est gardé", async () => {

@@ -2,7 +2,7 @@ Un ajustement sur vos commissions
 
 Bonjour {{first_name}},
 
-La réservation {{booking_reference}} a été annulée alors que sa commission était déjà payée. Le montant sera déduit de votre prochain paiement.
+La réservation {{booking_reference}} a été annulée alors que sa commission était déjà payée. Le montant est retiré de vos commissions.
 
 Ajustement : {{adjustment_amount}}
 Référence : {{booking_reference}}

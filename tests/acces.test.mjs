@@ -81,8 +81,28 @@ const pages = {
 
 test("pages publiques ouvertes à tous, dans les quatre langues", async () => {
   for (const lang of ["", "/en", "/es", "/ar"]) {
-    await Promise.all(["", "/appartements", "/appartements/test-agdal", "/services", "/galerie", "/contact", "/confidentialite", "/devenir-affilie"].map(async (page) => assert.equal((await open(lang + page || "/")).status, 200, lang + page)));
+    await Promise.all(["", "/appartements", "/appartements/test-agdal", "/services", "/galerie", "/contact", "/confidentialite", "/devenir-affilie", "/conditions-affilies"].map(async (page) => assert.equal((await open(lang + page || "/")).status, 200, lang + page)));
   }
+});
+
+test("« Devenir affilié » est dans le menu et le pied de page pour les visiteurs, pas pour qui l’est déjà ni pour l’équipe", async () => {
+  const links = async (page, cookie) => (await (await open(page, cookie)).text()).replace(/<script.*?<\/script>/gs, "").match(/href="(?:\/ar)?\/devenir-affilie"/g)?.length ?? 0;
+  assert.ok((await links("/")) >= 2);
+  assert.ok((await links("/ar/contact")) >= 2);
+  assert.ok((await links("/", guest())) >= 2, "un client peut le devenir");
+  assert.deepEqual([await links("/", session(people.omar)), await links("/", session(people.admin))], [0, 0]);
+});
+
+test("conditions d’affiliation : le taux et la durée d’aujourd’hui, pas ceux du code", async () => {
+  const db = new DatabaseSync(path.join(dir, "hellorabat.db"), { timeout: 5000 });
+  const read = async (page) => (await (await open(page)).text()).replace(/<!-- -->/g, "").replace(/[\u00a0\u202f]/g, " ");
+  const [fr, en] = [await read("/conditions-affilies"), await read("/en/conditions-affilies")];
+  assert.ok(fr.includes("nouvel affilié : 15 %") && fr.includes("30 jours"));
+  assert.ok(en.includes("new affiliate: 15%") && en.includes("30 days"));
+  db.exec("UPDATE commission_rates SET rate_value = 1250 WHERE user_id IS NULL AND apartment_id IS NULL");
+  assert.ok((await read("/conditions-affilies")).includes("nouvel affilié : 12,5 %"));
+  db.exec("UPDATE commission_rates SET rate_value = 1500 WHERE user_id IS NULL AND apartment_id IS NULL");
+  db.close();
 });
 
 test("rien n’envoie vers Airbnb, même un appartement sans prix qui y a une annonce", async () => {
@@ -192,6 +212,9 @@ test("un affilié actif : son espace et son relevé, rien de la gestion", async 
   const pdf = await open(`/affilie/releve?format=pdf&id=${people.carim}`, cookie);
   assert.equal(pdf.headers.get("content-type"), "application/pdf");
   assert.match(pdf.headers.get("content-disposition"), /omar-courtier/, "toujours le sien");
+  const qr = await open("/affilie/qr", cookie);
+  assert.deepEqual([qr.status, qr.headers.get("content-type"), qr.headers.get("cache-control")], [200, "image/png", "no-store"]);
+  assert.equal(Buffer.from(await qr.arrayBuffer()).toString("latin1", 1, 4), "PNG");
   for (const page of ["/gestion/export/reservations", `/gestion/export/commissions/${people.omar}`, `/gestion/export/commissions/${people.omar}?format=pdf`, `/gestion/export/commissions/${people.carim}`]) assert.ok(await refused(await open(page, cookie)), page);
   const upload = await fetch(`${base}/api/gestion/photos?appartement=${flats.agdal}`, { method: "POST", body: "x", headers: { cookie, origin: base } });
   assert.equal(upload.status, 403);
@@ -203,15 +226,15 @@ test("relevés de la gestion : le propriétaire ouvre tout, un commercial seulem
   assert.deepEqual([await file("carim", people.omar), await file("admin", people.aya), await file("admin", 999)], [403, 404, 404]);
 });
 
-test("en attente, refusé ou suspendu : un message, aucun tableau de bord", async () => {
+test("refusé ou suspendu : un message, aucun tableau de bord", async () => {
   const cookie = session(people.omar);
-  const messages = { pending: "en attente de validation", refused: "pas été acceptée", suspended: "est suspendu" };
+  const messages = { refused: "pas été acceptée", suspended: "est suspendu" };
   for (const [status, message] of Object.entries(messages)) {
     setStatus(status);
     const html = await (await open("/affilie", cookie)).text();
     assert.ok(html.includes(message), status);
     for (const secret of ["OMAR333", "Vos informations", "Votre taux", "/r/"]) assert.ok(!html.includes(secret), `${status} : ${secret}`);
-    for (const file of ["/affilie/releve", "/affilie/releve?format=pdf"]) assert.equal((await open(file, cookie)).headers.get("location"), "/affilie", status);
+    for (const file of ["/affilie/releve", "/affilie/releve?format=pdf", "/affilie/qr"]) assert.equal((await open(file, cookie)).headers.get("location"), "/affilie", status);
     assert.ok(await refused(await open("/gestion", cookie)), status);
     assert.equal((await open("/r/omar333")).headers.get("set-cookie"), null, "son lien ne compte plus");
   }
@@ -220,7 +243,7 @@ test("en attente, refusé ou suspendu : un message, aucun tableau de bord", asyn
 
 test("l’espace affilié est fermé aux autres", async () => {
   for (const [who, cookie] of [["personne", ""], ["un client", guest()], ["le propriétaire", session(people.admin)], ["un commercial", session(people.carim)]]) {
-    for (const page of ["/affilie", "/ar/affilie", "/affilie/releve", "/affilie/releve?format=pdf"]) assert.ok(await refused(await open(page, cookie)), `${who} ${page}`);
+    for (const page of ["/affilie", "/ar/affilie", "/affilie/releve", "/affilie/releve?format=pdf", "/affilie/qr"]) assert.ok(await refused(await open(page, cookie)), `${who} ${page}`);
   }
 });
 
