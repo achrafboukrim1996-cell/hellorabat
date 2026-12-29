@@ -1,0 +1,56 @@
+# The e-mails of the site. Started by hand: Actions, Courrier, Run workflow.
+# With the secret SMTP_PASSWORD: tries this password of the mailbox, then writes it on the server and restarts the site.
+# Without it: tries the settings already on the server and changes nothing.
+# To change the password of the mailbox: change it in cPanel, put the new one in the secret, run this again.
+name: Courrier
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never while a new version is being installed
+concurrency:
+  group: site-refs/heads/main
+  cancel-in-progress: false
+
+jobs:
+  mail:
+    if: github.ref == 'refs/heads/main' && vars.SERVER_HOST != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - name: Prepare the key
+        env:
+          KEY: ${{ secrets.SERVER_KEY }}
+          KNOWN_HOSTS: ${{ vars.SERVER_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/server && chmod 600 ~/.ssh/server
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+      # The password goes through the connection itself, never in a command or a file
+      - name: Try the settings, send a test and write them
+        env:
+          HOST: ${{ vars.SERVER_HOST }}
+          PORT: ${{ vars.SERVER_PORT || '22' }}
+          ACCOUNT: ${{ secrets.SERVER_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+        run: |
+          encoded=$(python3 -c 'import os, urllib.parse; print(urllib.parse.quote(os.environ["SMTP_PASSWORD"].strip("\r\n"), safe=""))')
+          if [ -n "$encoded" ]; then echo "::add-mask::$encoded"; else echo "There is no secret SMTP_PASSWORD: the settings already on the server are tried"; fi
+          { printf '%s\n' "$encoded"; cat scripts/courrier.js; } |
+            ssh -i ~/.ssh/server -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -p "$PORT" "$ACCOUNT@$HOST" \
+              'IFS= read -r SMTP_ENCODED; export SMTP_ENCODED; cd ~/hellorabat && . "$(ls -d ~/nodevenv/hellorabat/*/bin/activate | tail -1)" && node --input-type=commonjs -'
+      - name: Check the site and its sign-ups
+        run: |
+          for i in $(seq 30); do curl -sf -o /dev/null https://hellorabat.ma/connexion && break; sleep 4; done
+          for page in / /en /es /ar /appartements /appartements/le-secret /contact /connexion; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "https://hellorabat.ma$page")
+            echo "$page $code"
+            [ "$code" = 200 ] || exit 1
+          done
+          for page in /inscription /en/inscription /devenir-affilie /en/devenir-affilie; do
+            curl -s "https://hellorabat.ma$page" | grep -q 'type="password"' && echo "$page open" || { echo "$page is closed"; exit 1; }
+          done
