@@ -4,7 +4,8 @@ import ScrollTop from "@/components/ScrollTop";
 import ActionForm from "@/components/gestion/ActionForm";
 import ChangeStay from "@/components/gestion/ChangeStay";
 import Icon from "@/components/gestion/Icon";
-import { Card, Head, Save, Select, Tag, day, moment } from "@/components/gestion/ui";
+import MailList from "@/components/gestion/MailList";
+import { Card, Field, Head, Save, Select, Tag, day, moment } from "@/components/gestion/ui";
 import { today } from "@/lib/dates";
 import { centimes, money, rateText } from "@/lib/pricing";
 import { href } from "@/lib/routes";
@@ -13,7 +14,7 @@ import { requireUser } from "@/lib/server/auth";
 import { attributionLog, getBooking } from "@/lib/server/bookings";
 import { bookingLines, earned } from "@/lib/server/commissions";
 import { all } from "@/lib/server/db";
-import { guestText } from "@/lib/server/mail";
+import { canTellGuest, guestText } from "@/lib/server/mail";
 import { fullNumber, whatsappUrl } from "@/lib/server/settings";
 import { notes, states } from "@/lib/server/statement";
 
@@ -27,6 +28,7 @@ export default async function Page({ params }) {
   const people = admin ? await all("SELECT id, name FROM users WHERE role IN ('commercial', 'courtier') AND (active = 1 OR id = ?) ORDER BY name", b.referrer_id ?? 0) : [];
   const changes = admin ? await attributionLog(b.id) : [];
   const open = b.status === "confirmed";
+  const told = canTellGuest(b);
   // A commercial only sees their own commission, even on a booking that was somebody else's before
   const lines = (await bookingLines(b.id)).filter((l) => admin || l.user_id === user.id);
   const [apartment, taken] = admin && open ? [await getApartment(b.apartment_id), toRanges(await takenByOthers(b, b.check_in < today() ? b.check_in : today(), "9999"))] : [];
@@ -70,13 +72,23 @@ export default async function Page({ params }) {
           {admin && open && (
             <div className="g-row">
               <ActionForm action={markPaid.bind(null, b.id, !b.paid)}><button className={b.paid ? "g-link" : "btn g-btn"}>{b.paid ? "Marquer comme non réglée" : "Marquer comme réglée"}</button></ActionForm>
-              <ActionForm action={cancel.bind(null, b.id)} ask={`Annuler la réservation de ${b.guest_name} ? Les nuits seront de nouveau libres. Le client n’est pas prévenu automatiquement.`}><button className="g-link is-danger">Annuler la réservation</button></ActionForm>
             </div>
+          )}
+          {admin && open && (
+            <details className="g-more">
+              <summary>Annuler la réservation</summary>
+              <ActionForm action={cancel.bind(null, b.id)} ask={`Annuler la réservation de ${b.guest_name} ? Les nuits seront de nouveau libres. ${told ? "Un e-mail part au client." : "Le client ne reçoit pas d’e-mail, prévenez-le."}`} className="g-form">
+                <Select label="Qui annule ?" name="by" options={[["client", "Le client"], ["agence", "HelloRabat"]]} />
+                {b.paid === 1 && <Field label="Montant à rembourser, en DH" name="refund" inputMode="numeric" hint="Écrit dans l’e-mail. Le remboursement se fait à la main." />}
+                {told && <Field label="Raison" name="reason" maxLength={500} hint="Si HelloRabat annule, elle est écrite dans l’e-mail." wide />}
+                <Save>Confirmer l’annulation</Save>
+              </ActionForm>
+            </details>
           )}
         </Card>
       </div>
       {admin && open && (
-        <Card side title="Changer les dates ou le prix" note="Le client n’est pas prévenu automatiquement. La commission suit, avec le taux du jour de la réservation.">
+        <Card side title="Changer les dates ou le prix" note={`${told ? "Le client reçoit un e-mail avec les nouvelles dates et le nouveau prix." : "Le client ne reçoit pas d’e-mail, prévenez-le."} La commission suit, avec le taux du jour de la réservation.`}>
           <ActionForm action={changeStay.bind(null, b.id)} className="g-form">
             <ChangeStay key={`${b.check_in} ${b.check_out} ${b.total}`} booking={{ check_in: b.check_in, check_out: b.check_out, cleaning: b.cleaning, total: b.total }} apartment={(({ price, price_weekend, price_month, cleaning, seasons }) => ({ price, price_weekend, price_month, cleaning, seasons }))(apartment)} taken={taken} />
             <Save>Changer la réservation</Save>
@@ -107,6 +119,7 @@ export default async function Page({ params }) {
           </>
         )}
       </Card>
+      {admin && <MailList bookingId={b.id} />}
     </>
   );
 }

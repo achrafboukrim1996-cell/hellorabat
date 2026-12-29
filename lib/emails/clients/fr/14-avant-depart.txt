@@ -1,0 +1,21 @@
+Départ demain avant {{check_out_time}}
+
+Bonjour {{first_name}},
+
+Votre séjour à {{apartment_name}} se termine le {{check_out_date}}. Merci de libérer l'appartement avant {{check_out_time}}.
+
+Avant de partir
+{{check_out_instructions}}
+
+Référence : {{booking_reference}}
+Reste à payer : {{amount_due}}
+Contact sur place : {{host_phone}}
+
+Besoin de partir plus tard ? Demandez-nous, nous vous dirons si c'est possible.
+
+Demander un départ tardif : {{whatsapp_url}}
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

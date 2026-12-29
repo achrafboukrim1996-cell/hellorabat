@@ -4,18 +4,18 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { isDate } from "@/lib/dates";
 import { getDict } from "@/lib/i18n";
-import { blockNights, freeSlug, getApartment, syncIcal, unblock } from "@/lib/server/apartments";
+import { blockNights, freeSlug, getApartment, saveStayInfo, syncIcal, unblock } from "@/lib/server/apartments";
 import { emailOk } from "@/lib/server/accounts";
-import { keepAffiliate, newCode, readBank, setAffiliateStatus, vouchFor } from "@/lib/server/affiliates";
+import { getAffiliate, keepAffiliate, newCode, readBank, setAffiliateStatus, vouchFor } from "@/lib/server/affiliates";
 import { can, log, logOut, requireUser, roles } from "@/lib/server/auth";
 import { cancelBooking, changeBooking, createBooking, getBooking, setPaid, setReferrer } from "@/lib/server/bookings";
-import { correctPayment, payCommissions, setRate } from "@/lib/server/commissions";
+import { allRates, correctPayment, payCommissions, setRate } from "@/lib/server/commissions";
 import { dataDir, get, isDuplicate, nowIso, run, tx } from "@/lib/server/db";
 import { removePhoto } from "@/lib/server/files";
-import { canWriteTo, mailBooking, mailOpened, mailPayment, mailReferrer } from "@/lib/server/mail";
+import { canTellGuest, canWriteTo, mailBooking, mailCancelled, mailChanged, mailDecision, mailPaid, mailPayment, mailRate, mailReferrer } from "@/lib/server/mail";
 import { checkPassword, hashPassword, randomCode } from "@/lib/server/password";
 import { fullNumber, saveSettings } from "@/lib/server/settings";
-import { centimes, money } from "@/lib/pricing";
+import { centimes, money, pickRate, rateText } from "@/lib/pricing";
 
 // Every action here can be called from outside the forms, so each one checks who is asking and what it is given.
 // They answer { ok } or { error } with a sentence to show.
@@ -141,6 +141,19 @@ export async function saveInfo(id, _, data) {
     ...Object.keys(numbers).map((k) => values[k]), floor, field("check_in", 20), field("check_out", 20), JSON.stringify(description), picked("amenities"), picked("rules"), apartment.id,
   );
   await log(user, `Fiche de ${name} modifiée`);
+  refresh();
+  return ok("Enregistré.");
+}
+
+// Only ever read by the e-mails sent before the arrival and the departure
+export async function saveWelcome(id, _, data) {
+  const user = await requireUser("apartments");
+  const apartment = await getApartment(id);
+  if (!apartment) return fail("Appartement introuvable.");
+  const field = reader(data);
+  const texts = (name) => ({ fr: field(`${name}_fr`, 1500), en: field(`${name}_en`, 1500) });
+  await saveStayInfo(apartment.id, { access: texts("access"), leaving: texts("leaving"), wifi_name: field("wifi_name", 80), wifi_password: field("wifi_password", 80) });
+  await log(user, `${apartment.name} : informations d’arrivée et de départ modifiées`);
   refresh();
   return ok("Enregistré.");
 }
@@ -335,28 +348,40 @@ export async function addBooking(_, data) {
   redirect(`/gestion/reservations/${booking.id}`);
 }
 
-export async function cancel(id) {
+export async function cancel(id, _, data) {
   const user = await requireUser("payouts");
+  const field = reader(data);
+  const refund = whole(field("refund"));
+  if (refund === undefined) return fail("Le montant à rembourser est un nombre entier de dirhams.");
+  const before = await getBooking(id);
   const error = await cancelBooking(id, user);
+  const told = !error && canTellGuest(before);
+  if (!error) after(() => mailCancelled(before, { byAgency: field("by") === "agence", reason: field("reason", 500), refund }));
   refresh();
-  return answer(error, "Réservation annulée, les nuits sont de nouveau libres.");
+  return answer(error, `Réservation annulée, les nuits sont de nouveau libres.${told ? " Un e-mail part au client." : ""}`);
 }
 
-// The guest sees the new dates and price on the page of their booking, but nobody writes to them
 export async function changeStay(id, _, data) {
   const user = await requireUser("payouts");
   const field = reader(data);
   const price = whole(field("price"));
   if (price === undefined) return fail("Le prix total est un nombre entier de dirhams.");
+  const before = await getBooking(id);
   const result = await changeBooking(id, { from: field("from", 10), to: field("to", 10), price }, user);
+  const booking = await getBooking(id);
+  const changed = !result.error && ["check_in", "check_out", "total"].some((key) => booking[key] !== before[key]);
+  if (changed) after(() => mailChanged(before, booking));
   refresh();
-  return result;
+  return changed && canTellGuest(booking) ? ok(`${result.ok} Un e-mail part au client.`) : result;
 }
 
 // The person who welcomes the guests also takes the cash
 export async function markPaid(id, paid) {
   const user = await requireUser("tasks");
-  await setPaid(id, paid === true, user);
+  if ((await setPaid(id, paid === true, user)) && paid === true) {
+    const booking = await getBooking(id);
+    if (canTellGuest(booking)) after(() => mailPaid(booking));
+  }
   refresh();
   return null;
 }
@@ -385,20 +410,30 @@ function readRate(data) {
 }
 const wrongRate = "Indiquez un pourcentage entre 0 et 100, ou un montant en dirhams, avec deux chiffres après la virgule au plus.";
 
+// Somebody whose usual rate has changed is told, not those who only follow the default rate or have another one for an apartment
+async function changeRate(admin, userId, apartmentId, rate) {
+  const before = pickRate(await allRates(), userId);
+  const error = await tx((q) => setRate(q, admin, userId, apartmentId, rate));
+  const now = pickRate(await allRates(), userId);
+  const person = !error && userId && (await get("SELECT id FROM users WHERE id = ? AND active = 1", userId));
+  if (person && rateText(before.rate_type, before.rate_value) !== rateText(now.rate_type, now.rate_value)) after(() => mailRate(userId, before, now));
+  return error;
+}
+
 // The rate of one person or (null) of everybody, for the apartment chosen in the form or for all of them
 export async function saveRate(userId, _, data) {
   const user = await requireUser("payouts");
   const rate = readRate(data);
   if (!rate) return fail(wrongRate);
   const apartmentId = data.has("apartment") ? Number(data.get("apartment")) || 0 : null;
-  const error = await tx((q) => setRate(q, user, userId, apartmentId, rate));
+  const error = await changeRate(user, userId, apartmentId, rate);
   refresh();
   return answer(error, "Taux enregistré. Il s’applique aux prochaines réservations.");
 }
 
 export async function removeRate(userId, apartmentId) {
   const user = await requireUser("payouts");
-  const error = await tx((q) => setRate(q, user, userId, apartmentId, null));
+  const error = await changeRate(user, userId, apartmentId, null);
   refresh();
   return error ? fail(error) : null;
 }
@@ -513,8 +548,9 @@ export async function resetPassword(id) {
 // Accepts, refuses, suspends or brings back an affiliate
 export async function decideAffiliate(id, status) {
   const user = await requireUser("affiliates");
+  const from = (await getAffiliate(id))?.status;
   const error = await setAffiliateStatus(id, status, user);
-  if (!error && status === "active") after(() => mailOpened(id));
+  if (!error) after(async () => mailDecision(id, from, status, pickRate(await allRates(), id)));
   refresh();
   return error ? fail(error) : null;
 }
@@ -599,6 +635,17 @@ export async function saveAgency(_, data) {
   await log(user, "Réglages de l’agence modifiés");
   refresh();
   return ok("Enregistré. Le site est à jour.");
+}
+
+export async function saveMails(_, data) {
+  const user = await requireUser("settings");
+  const field = reader(data);
+  const review = field("google_review", 400);
+  if (review && !/^https:\/\/[^\s/]+\/\S+$/.test(review)) return fail("Collez le lien complet de votre fiche Google, il commence par https.");
+  await saveSettings({ google_review: review, policy_fr: field("policy_fr", 1500), policy_en: field("policy_en", 1500) });
+  await log(user, "Réglages des e-mails modifiés");
+  refresh();
+  return ok("Enregistré.");
 }
 
 export async function saveLegal(_, data) {

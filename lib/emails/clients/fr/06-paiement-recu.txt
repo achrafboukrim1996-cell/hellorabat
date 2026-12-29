@@ -1,0 +1,23 @@
+Nous avons bien reçu votre paiement
+
+Bonjour {{first_name}},
+
+Merci. Votre paiement pour {{apartment_name}} est enregistré.
+
+Référence : {{booking_reference}}
+Montant reçu : {{payment_amount}}
+Mode de paiement : {{payment_method}}
+Total du séjour : {{total_price}}
+Déjà réglé : {{amount_paid}}
+Reste à payer : {{amount_due}}
+
+Arrivée : {{check_in_date}}
+Départ : {{check_out_date}}
+Voyageurs : {{guests_label}}
+
+Voir ma réservation : {{booking_url}}
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

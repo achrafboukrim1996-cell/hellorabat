@@ -169,7 +169,7 @@ export async function AffiliatePage({ lang, search }) {
         )}
       </section>
 
-      <section>
+      <section id="paiements">
         <h2 className="t-heading">{w.payments}</h2>
         {payments.length === 0 ? <p className="aff-note">{w.noPayment}</p> : (
           <ul className="aff-lines is-rows">

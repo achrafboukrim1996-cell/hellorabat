@@ -1,0 +1,200 @@
+{
+  "clients/reservation-confirmee": {
+    "fr": {
+      "file": "clients/fr/02-reservation-confirmee",
+      "subject": "Réservation confirmée : {{apartment_name}}"
+    },
+    "en": {
+      "file": "clients/en/02-reservation-confirmee",
+      "subject": "Booking confirmed: {{apartment_name}}"
+    }
+  },
+  "clients/paiement-recu": {
+    "fr": {
+      "file": "clients/fr/06-paiement-recu",
+      "subject": "Paiement reçu : {{payment_amount}}"
+    },
+    "en": {
+      "file": "clients/en/06-paiement-recu",
+      "subject": "Payment received: {{payment_amount}}"
+    }
+  },
+  "clients/reservation-modifiee": {
+    "fr": {
+      "file": "clients/fr/08-reservation-modifiee",
+      "subject": "Réservation {{booking_reference}} modifiée"
+    },
+    "en": {
+      "file": "clients/en/08-reservation-modifiee",
+      "subject": "Booking {{booking_reference}} updated"
+    }
+  },
+  "clients/annulation-client": {
+    "fr": {
+      "file": "clients/fr/09-annulation-client",
+      "subject": "Annulation de votre réservation {{booking_reference}}"
+    },
+    "en": {
+      "file": "clients/en/09-annulation-client",
+      "subject": "Your booking {{booking_reference}} is cancelled"
+    }
+  },
+  "clients/annulation-hellorabat": {
+    "fr": {
+      "file": "clients/fr/10-annulation-hellorabat",
+      "subject": "Nous devons annuler votre séjour {{booking_reference}}"
+    },
+    "en": {
+      "file": "clients/en/10-annulation-hellorabat",
+      "subject": "We have to cancel your stay {{booking_reference}}"
+    }
+  },
+  "clients/avant-arrivee": {
+    "fr": {
+      "file": "clients/fr/12-avant-arrivee",
+      "subject": "Votre arrivée à Rabat le {{check_in_date}}"
+    },
+    "en": {
+      "file": "clients/en/12-avant-arrivee",
+      "subject": "Arriving in Rabat on {{check_in_date}}"
+    }
+  },
+  "clients/pendant-sejour": {
+    "fr": {
+      "file": "clients/fr/13-pendant-sejour",
+      "subject": "Tout se passe bien à {{apartment_name}} ?"
+    },
+    "en": {
+      "file": "clients/en/13-pendant-sejour",
+      "subject": "Is everything fine at {{apartment_name}}?"
+    }
+  },
+  "clients/avant-depart": {
+    "fr": {
+      "file": "clients/fr/14-avant-depart",
+      "subject": "Votre départ demain avant {{check_out_time}}"
+    },
+    "en": {
+      "file": "clients/en/14-avant-depart",
+      "subject": "Check-out tomorrow by {{check_out_time}}"
+    }
+  },
+  "clients/avis-google": {
+    "fr": {
+      "file": "clients/fr/15-avis-google",
+      "subject": "Merci {{first_name}}, comment était votre séjour ?"
+    },
+    "en": {
+      "file": "clients/en/15-avis-google",
+      "subject": "Thank you {{first_name}}, how was your stay?"
+    }
+  },
+  "clients/relance-avis": {
+    "fr": {
+      "file": "clients/fr/16-relance-avis",
+      "subject": "Un mot sur votre séjour à Rabat ?"
+    },
+    "en": {
+      "file": "clients/en/16-relance-avis",
+      "subject": "A few words about your stay in Rabat?"
+    }
+  },
+  "clients/verification-email": {
+    "fr": {
+      "file": "clients/fr/17-verification-email",
+      "subject": "Confirmez votre adresse e-mail"
+    },
+    "en": {
+      "file": "clients/en/17-verification-email",
+      "subject": "Confirm your email address"
+    }
+  },
+  "clients/mot-de-passe": {
+    "fr": {
+      "file": "clients/fr/18-mot-de-passe",
+      "subject": "Choisissez un nouveau mot de passe"
+    },
+    "en": {
+      "file": "clients/en/18-mot-de-passe",
+      "subject": "Choose a new password"
+    }
+  },
+  "affilies/inscription-recue": {
+    "fr": {
+      "file": "affilies/fr/01-inscription-recue",
+      "subject": "Votre demande d'affiliation est reçue"
+    }
+  },
+  "affilies/compte-valide": {
+    "fr": {
+      "file": "affilies/fr/02-compte-valide",
+      "subject": "Bienvenue, votre compte affilié est actif"
+    }
+  },
+  "affilies/compte-refuse": {
+    "fr": {
+      "file": "affilies/fr/03-compte-refuse",
+      "subject": "Votre demande d'affiliation HelloRabat"
+    }
+  },
+  "affilies/compte-suspendu": {
+    "fr": {
+      "file": "affilies/fr/04-compte-suspendu",
+      "subject": "Votre compte affilié est suspendu"
+    }
+  },
+  "affilies/compte-reactive": {
+    "fr": {
+      "file": "affilies/fr/05-compte-reactive",
+      "subject": "Votre compte affilié est de nouveau actif"
+    }
+  },
+  "affilies/nouvelle-reservation": {
+    "fr": {
+      "file": "affilies/fr/06-nouvelle-reservation",
+      "subject": "Nouvelle réservation : {{commission_amount}} de commission"
+    }
+  },
+  "affilies/reservation-modifiee": {
+    "fr": {
+      "file": "affilies/fr/07-reservation-modifiee",
+      "subject": "Réservation {{booking_reference}} modifiée : commission recalculée"
+    }
+  },
+  "affilies/reservation-annulee": {
+    "fr": {
+      "file": "affilies/fr/08-reservation-annulee",
+      "subject": "Réservation {{booking_reference}} annulée"
+    }
+  },
+  "affilies/commission-due": {
+    "fr": {
+      "file": "affilies/fr/09-commission-due",
+      "subject": "{{commission_amount}} de commission à recevoir"
+    }
+  },
+  "affilies/commission-payee": {
+    "fr": {
+      "file": "affilies/fr/10-commission-payee",
+      "subject": "Paiement envoyé : {{payout_amount}}"
+    }
+  },
+  "affilies/ajustement": {
+    "fr": {
+      "file": "affilies/fr/11-ajustement",
+      "subject": "Ajustement de {{adjustment_amount}} sur vos commissions"
+    }
+  },
+  "affilies/taux-modifie": {
+    "fr": {
+      "file": "affilies/fr/12-taux-modifie",
+      "subject": "Votre taux de commission passe à {{commission_rate}}"
+    }
+  },
+  "affilies/releve-mensuel": {
+    "fr": {
+      "file": "affilies/fr/13-releve-mensuel",
+      "subject": "Votre relevé de {{month_name}}"
+    }
+  }
+}

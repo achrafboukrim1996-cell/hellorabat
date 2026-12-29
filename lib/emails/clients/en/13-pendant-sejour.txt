@@ -1,0 +1,17 @@
+All settled in?
+
+Hello {{first_name}},
+
+We hope your first night in Rabat went well. If anything is missing or not working, write to us and we will take care of it.
+
+Message us on WhatsApp: {{whatsapp_url}}
+
+On-site contact: {{host_phone}}
+Wi-Fi: {{wifi_name}}
+Wi-Fi password: {{wifi_password}}
+Check-out by: {{check_out_time}}
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

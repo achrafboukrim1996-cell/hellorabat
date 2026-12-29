@@ -1,0 +1,20 @@
+Votre mois de {{month_name}}
+
+Bonjour {{first_name}},
+
+Voici le résumé de votre activité avec HelloRabat.
+
+Réservations : {{month_bookings}}
+Chiffre d'affaires apporté : {{month_revenue}}
+Commissions en attente : {{commissions_pending}}
+Commissions dues : {{commissions_due}}
+Commissions payées : {{commissions_paid}}
+
+Télécharger mon relevé : {{statement_url}}
+
+Partager mon lien : {{affiliate_link}}
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

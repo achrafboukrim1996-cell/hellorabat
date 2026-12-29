@@ -1,0 +1,19 @@
+Une de vos réservations est annulée
+
+Bonjour {{first_name}},
+
+La réservation ci-dessous est annulée. La commission liée l'est aussi.
+
+Référence : {{booking_reference}}
+Appartement : {{apartment_name}}
+Client : {{guest_name}}
+Dates : {{stay_dates}}
+Date d'annulation : {{cancellation_date}}
+Commission annulée : {{previous_commission}}
+
+Voir mes réservations : {{affiliate_dashboard_url}}
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

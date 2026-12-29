@@ -1,0 +1,25 @@
+Votre réservation est à jour
+
+Bonjour {{first_name}},
+
+Les changements sont enregistrés. Voici votre nouveau séjour.
+
+Arrivée : {{check_in_date}}
+Départ : {{check_out_date}}
+Voyageurs : {{guests_label}}
+
+Référence : {{booking_reference}}
+Appartement : {{apartment_name}}
+Total du séjour : {{total_price}}
+Reste à payer : {{amount_due}}
+Anciennes dates : {{previous_dates}}
+Ancien total : {{previous_total}}
+
+Voir ma réservation : {{booking_url}}
+
+Vous n'avez pas demandé ce changement ? Répondez vite à cet e-mail.
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

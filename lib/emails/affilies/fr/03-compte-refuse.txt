@@ -1,0 +1,15 @@
+Nous ne pouvons pas valider votre inscription
+
+Bonjour {{first_name}},
+
+Merci pour votre intérêt. Après vérification, nous ne pouvons pas activer votre compte affilié.
+
+Raison
+{{decision_reason}}
+
+Si vous pensez qu'il manque une information, répondez à cet e-mail et nous regarderons à nouveau.
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

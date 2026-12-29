@@ -1,0 +1,14 @@
+Choose a new password
+
+Hello {{first_name}},
+
+You asked to change your HelloRabat password. The link is valid for {{link_validity}}.
+
+Change my password: {{reset_url}}
+
+Was it not you? Ignore this email, your password stays the same.
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

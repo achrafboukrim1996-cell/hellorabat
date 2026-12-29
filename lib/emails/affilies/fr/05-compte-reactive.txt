@@ -1,0 +1,15 @@
+Votre compte est de nouveau actif
+
+Bonjour {{first_name}},
+
+Vous pouvez à nouveau partager votre lien et réserver pour vos clients.
+
+Votre code : {{affiliate_code}}
+Votre taux : {{commission_rate}}
+
+Ouvrir mon espace affilié : {{affiliate_dashboard_url}}
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

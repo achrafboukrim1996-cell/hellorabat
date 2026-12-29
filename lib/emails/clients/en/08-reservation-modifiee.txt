@@ -1,0 +1,25 @@
+Your booking is up to date
+
+Hello {{first_name}},
+
+The changes are saved. Here is your new stay.
+
+Check-in: {{check_in_date}}
+Check-out: {{check_out_date}}
+Guests: {{guests_label}}
+
+Reference: {{booking_reference}}
+Apartment: {{apartment_name}}
+Stay total: {{total_price}}
+Balance due: {{amount_due}}
+Previous dates: {{previous_dates}}
+Previous total: {{previous_total}}
+
+View my booking: {{booking_url}}
+
+Did not ask for this change? Reply to this email right away.
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

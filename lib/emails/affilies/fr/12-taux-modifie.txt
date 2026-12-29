@@ -1,0 +1,16 @@
+Votre taux passe à {{commission_rate}}
+
+Bonjour {{first_name}},
+
+Votre taux de commission a changé. Les réservations déjà enregistrées gardent leur ancien taux.
+
+Nouveau taux : {{commission_rate}}
+Ancien taux : {{previous_rate}}
+Applicable à partir du : {{rate_effective_date}}
+
+Ouvrir mon espace affilié : {{affiliate_dashboard_url}}
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

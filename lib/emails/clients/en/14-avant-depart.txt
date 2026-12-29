@@ -1,0 +1,21 @@
+Check-out is tomorrow by {{check_out_time}}
+
+Hello {{first_name}},
+
+Your stay at {{apartment_name}} ends on {{check_out_date}}. Please leave the apartment by {{check_out_time}}.
+
+Before you leave
+{{check_out_instructions}}
+
+Reference: {{booking_reference}}
+Balance due: {{amount_due}}
+On-site contact: {{host_phone}}
+
+Need to leave later? Ask us and we will tell you if it is possible.
+
+Ask for a late check-out: {{whatsapp_url}}
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

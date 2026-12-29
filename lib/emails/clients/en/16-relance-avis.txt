@@ -1,0 +1,12 @@
+Two sentences are enough
+
+Hello {{first_name}},
+
+If you have not had time yet, your review of {{apartment_name}} would really help us. This is our only reminder. If you already did it, thank you very much.
+
+Leave a Google review: {{google_review_url}}
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

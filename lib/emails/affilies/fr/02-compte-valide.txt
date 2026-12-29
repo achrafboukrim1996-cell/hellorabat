@@ -1,0 +1,20 @@
+Bienvenue parmi nos affiliés
+
+Bonjour {{first_name}},
+
+Votre compte est validé. Partagez votre lien ou réservez directement pour vos clients depuis votre espace.
+
+Votre code : {{affiliate_code}}
+Votre taux : {{commission_rate}}
+
+Votre lien à partager
+{{affiliate_link}}
+
+Ouvrir mon espace affilié : {{affiliate_dashboard_url}}
+
+Chaque réservation faite avec votre lien vous est attribuée. La commission devient due une fois le séjour terminé.
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

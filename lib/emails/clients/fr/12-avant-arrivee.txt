@@ -1,0 +1,26 @@
+Tout est prêt pour votre arrivée
+
+Bonjour {{first_name}},
+
+{{apartment_name}} vous attend. Voici ce qu'il faut garder sous la main.
+
+Arrivée : {{check_in_date}}
+Départ : {{check_out_date}}
+Voyageurs : {{guests_label}}
+
+Adresse : {{apartment_address}}
+Arrivée à partir de : {{check_in_time}}
+Accès : {{access_instructions}}
+Wi-Fi : {{wifi_name}}
+Mot de passe Wi-Fi : {{wifi_password}}
+Contact sur place : {{host_phone}}
+Reste à payer : {{amount_due}}
+
+Ouvrir l'itinéraire : {{maps_url}}
+
+Prévenez-nous de votre heure d'arrivée, par WhatsApp ou en répondant à cet e-mail.
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

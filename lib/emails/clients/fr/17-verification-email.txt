@@ -1,0 +1,14 @@
+Confirmez votre adresse e-mail
+
+Bonjour {{first_name}},
+
+Cliquez sur le bouton pour activer votre compte HelloRabat. Le lien est valable {{link_validity}}.
+
+Confirmer mon adresse : {{verification_url}}
+
+Vous n'avez pas créé de compte ? Ignorez cet e-mail.
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

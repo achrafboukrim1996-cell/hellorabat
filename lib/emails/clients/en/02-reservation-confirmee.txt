@@ -1,0 +1,34 @@
+Rabat is waiting for you
+
+Hello {{first_name}},
+
+Your booking is confirmed. Keep this email: it has everything you need for your stay.
+
+Check-in: {{check_in_date}}
+Check-out: {{check_out_date}}
+Guests: {{guests_label}}
+
+Reference: {{booking_reference}}
+Apartment: {{apartment_name}}
+Address: {{apartment_address}}
+Length of stay: {{nights_label}}
+Check-in from: {{check_in_time}}
+Check-out by: {{check_out_time}}
+Stay total: {{total_price}}
+Paid so far: {{amount_paid}}
+Balance due: {{amount_due}}
+
+How to pay
+{{payment_instructions}}
+
+Manage my booking: {{booking_url}}
+
+Cancellation policy
+{{cancellation_policy}}
+
+We will send you the access details before you arrive.
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

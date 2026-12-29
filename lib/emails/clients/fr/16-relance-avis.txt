@@ -1,0 +1,12 @@
+Deux phrases suffisent
+
+Bonjour {{first_name}},
+
+Si vous n'avez pas encore eu le temps, votre avis sur {{apartment_name}} nous serait très utile. C'est notre seul rappel. Si c'est déjà fait, merci beaucoup.
+
+Laisser un avis Google : {{google_review_url}}
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

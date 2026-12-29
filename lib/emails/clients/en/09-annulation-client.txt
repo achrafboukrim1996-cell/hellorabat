@@ -1,0 +1,26 @@
+Your booking is cancelled
+
+Hello {{first_name}},
+
+As you asked, we have cancelled your stay at {{apartment_name}}.
+
+Check-in: {{check_in_date}}
+Check-out: {{check_out_date}}
+Guests: {{guests_label}}
+
+Reference: {{booking_reference}}
+Cancelled on: {{cancellation_date}}
+Paid so far: {{amount_paid}}
+Amount to refund: {{refund_amount}}
+
+Cancellation policy
+{{cancellation_policy}}
+
+We would be glad to welcome you to Rabat another time.
+
+Pick new dates: {{search_url}}
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

@@ -1,0 +1,16 @@
+Merci d'avoir séjourné chez nous
+
+Bonjour {{first_name}},
+
+Nous espérons que vous gardez un beau souvenir de Rabat et de {{apartment_name}}. Racontez votre séjour sur Google : votre avis aide les prochains voyageurs à choisir, et nous aide à progresser.
+
+Laisser un avis Google : {{google_review_url}}
+
+Vous pouvez aussi nous répondre directement. Nous lisons chaque message.
+
+Réserver un prochain séjour : {{search_url}}
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

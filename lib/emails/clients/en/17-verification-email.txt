@@ -1,0 +1,14 @@
+Confirm your email address
+
+Hello {{first_name}},
+
+Click the button to activate your HelloRabat account. The link is valid for {{link_validity}}.
+
+Confirm my address: {{verification_url}}
+
+Did not create an account? Ignore this email.
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { saveAgency, saveLegal, saveReferralDays } from "@/app/gestion/actions";
+import { saveAgency, saveLegal, saveMails, saveReferralDays } from "@/app/gestion/actions";
 import ActionForm from "@/components/gestion/ActionForm";
 import { Area, Card, Field, Head, Save, moment } from "@/components/gestion/ui";
 import { requireUser } from "@/lib/server/auth";
@@ -44,7 +44,14 @@ export default async function Page() {
           <Save />
         </ActionForm>
       </Card>
-      <Card side title="E-mails"><p>{mailReady() ? "Les e-mails partent automatiquement : la confirmation au client, les réservations et les messages à l’agence, et aux affiliés l’ouverture de leur compte, leurs réservations et leurs paiements." : "L’envoi automatique n’est pas encore branché. La personne qui gère le site le fait une seule fois (SMTP_URL et MAIL_FROM dans .env.local)."}</p></Card>
+      <Card side id="emails" title="E-mails automatiques" note={mailReady() ? <>Ils partent tout seuls. <Link className="g-link" href="/gestion/aide">Voir lesquels</Link></> : "L’envoi n’est pas encore branché. La personne qui gère le site le fait une seule fois (SMTP_URL et MAIL_FROM dans .env.local)."}>
+        <ActionForm action={saveMails} className="g-form">
+          <Field label="Lien pour laisser un avis Google" name="google_review" type="url" defaultValue={s.google_review} maxLength={400} placeholder="https://g.page/r/…/review" hint="Dans votre fiche Google, « Demander des avis ». Vide : aucun avis n’est demandé aux clients." wide />
+          <Area label="Conditions d’annulation" name="policy_fr" defaultValue={s.policy_fr} maxLength={1500} hint="Écrites dans la confirmation. Vide : l’e-mail n’en parle pas." />
+          <Area label="Conditions d’annulation, en anglais" name="policy_en" lang="en" defaultValue={s.policy_en} maxLength={1500} />
+          <Save />
+        </ActionForm>
+      </Card>
     </>
   );
 }

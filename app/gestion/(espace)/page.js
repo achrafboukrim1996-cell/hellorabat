@@ -7,7 +7,7 @@ import { Card, Head, Tag, monthName, shortDay } from "@/components/gestion/ui";
 import { addDays, addMonths, today } from "@/lib/dates";
 import { centimes, money, pickRate } from "@/lib/pricing";
 import { waitingAffiliates } from "@/lib/server/affiliates";
-import { listApartments } from "@/lib/server/apartments";
+import { listApartments, withAccess } from "@/lib/server/apartments";
 import { requireUser } from "@/lib/server/auth";
 import { backupState } from "@/lib/server/backup";
 import { allRates, dueToAll, feeSql } from "@/lib/server/commissions";
@@ -19,13 +19,16 @@ import { listTasks, taskStaff } from "@/lib/server/tasks";
 export const metadata = { title: "Accueil" };
 
 async function reminders() {
-  const [settings, apartments, waiting, rates, people, { last, downloaded }, booked] = await Promise.all([
+  const [settings, apartments, waiting, rates, people, { last, downloaded }, booked, access] = await Promise.all([
     getSettings(), listApartments(), waitingAffiliates(), allRates(), all("SELECT id FROM users WHERE role IN ('commercial', 'courtier') AND active = 1"),
-    backupState(), get("SELECT 1 AS ok FROM bookings LIMIT 1"),
+    backupState(), get("SELECT 1 AS ok FROM bookings LIMIT 1"), withAccess(),
   ]);
   const olderThan = (days, moment) => Date.now() - Date.parse(moment) > days * 86400000;
   const usual = rates.some((r) => !r.user_id && !r.apartment_id);
   const online = apartments.filter((a) => a.status === "online");
+  // What the e-mails before the arrival and the departure still need. One line only, whatever the number of apartments.
+  const silent = mailReady() ? online.filter((a) => !access.has(a.id) || !a.check_out) : [];
+  const [next] = silent;
   const about = (a, tab) => `/gestion/appartements/${a.id}?onglet=${tab}`;
   return [
     waiting > 0 && [waiting === 1 ? "Une personne demande à devenir affiliée." : `${waiting} personnes demandent à devenir affiliées.`, "/gestion/affilies"],
@@ -35,6 +38,7 @@ async function reminders() {
     !settings.email && ["Ajoutez l’e-mail de l’agence pour recevoir les réservations et les messages.", "/gestion/reglages"],
     ...online.map((a) => !a.photos.length && [`${a.name} n’apparaît pas sur le site : il n’a pas de photo.`, about(a, "photos")]),
     ...online.map((a) => !a.price && [`${a.name} n’a pas de prix : il ne peut pas être réservé en ligne.`, about(a, "prix")]),
+    next && [silent.length > 1 ? `Pour les e-mails envoyés avant l’arrivée et le départ, ${silent.length} appartements sont à compléter. Commencez par ${next.name}.` : `${next.name} : écrivez ${[!access.has(next.id) && "comment entrer", !next.check_out && "l’heure de départ"].filter(Boolean).join(" et ")}, pour les e-mails envoyés avant l’arrivée et le départ.`, `${about(next, "infos")}#accueil`],
     ...online.map((a) => a.ical_error && [`${a.name} : le calendrier Airbnb ne répond pas.`, about(a, "dates")]),
     last && olderThan(3, last) && ["La sauvegarde automatique ne se fait plus. Prévenez la personne qui s’occupe du site.", "/gestion/reglages#sauvegardes"],
     booked && (!downloaded || olderThan(31, downloaded)) && [downloaded ? "Votre copie du site a plus d’un mois. Téléchargez-en une nouvelle." : "Téléchargez une première copie du site et gardez-la sur votre ordinateur.", "/gestion/reglages#sauvegardes"],

@@ -1,0 +1,20 @@
+Votre commission passe à {{commission_amount}}
+
+Bonjour {{first_name}},
+
+Le séjour de votre client a changé. Nous avons recalculé votre commission avec le même taux.
+
+Votre commission : {{commission_amount}}
+Ancienne commission : {{previous_commission}}
+Votre taux : {{commission_rate}}
+Prix du séjour : {{commission_base}}
+Appartement : {{apartment_name}}
+Dates : {{stay_dates}}
+Référence : {{booking_reference}}
+
+Voir la réservation : {{affiliate_booking_url}}
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

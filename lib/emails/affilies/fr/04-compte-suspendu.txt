@@ -1,0 +1,15 @@
+Votre compte affilié est suspendu
+
+Bonjour {{first_name}},
+
+Votre espace et votre lien sont désactivés pour le moment. Les nouvelles réservations ne vous seront pas attribuées.
+
+Raison
+{{decision_reason}}
+
+Pour en parler ou pour toute question sur vos commissions en cours, répondez à cet e-mail.
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

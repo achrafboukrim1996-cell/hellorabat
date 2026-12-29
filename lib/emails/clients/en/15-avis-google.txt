@@ -1,0 +1,16 @@
+Thank you for staying with us
+
+Hello {{first_name}},
+
+We hope you take home good memories of Rabat and {{apartment_name}}. Tell others about your stay on Google: your review helps the next travellers choose, and helps us improve.
+
+Leave a Google review: {{google_review_url}}
+
+You can also reply to us directly. We read every message.
+
+Book another stay: {{search_url}}
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

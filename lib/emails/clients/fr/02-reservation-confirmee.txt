@@ -1,0 +1,34 @@
+Rabat vous attend
+
+Bonjour {{first_name}},
+
+Votre réservation est confirmée. Gardez cet e-mail : il contient tout ce qu'il faut pour votre séjour.
+
+Arrivée : {{check_in_date}}
+Départ : {{check_out_date}}
+Voyageurs : {{guests_label}}
+
+Référence : {{booking_reference}}
+Appartement : {{apartment_name}}
+Adresse : {{apartment_address}}
+Durée : {{nights_label}}
+Arrivée à partir de : {{check_in_time}}
+Départ avant : {{check_out_time}}
+Total du séjour : {{total_price}}
+Déjà réglé : {{amount_paid}}
+Reste à payer : {{amount_due}}
+
+Comment payer
+{{payment_instructions}}
+
+Gérer ma réservation : {{booking_url}}
+
+Conditions d'annulation
+{{cancellation_policy}}
+
+Nous vous enverrons les informations d'accès avant votre arrivée.
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

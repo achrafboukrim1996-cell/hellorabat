@@ -1,0 +1,26 @@
+Everything is ready for you
+
+Hello {{first_name}},
+
+{{apartment_name}} is ready. Here is what to keep at hand.
+
+Check-in: {{check_in_date}}
+Check-out: {{check_out_date}}
+Guests: {{guests_label}}
+
+Address: {{apartment_address}}
+Check-in from: {{check_in_time}}
+Getting in: {{access_instructions}}
+Wi-Fi: {{wifi_name}}
+Wi-Fi password: {{wifi_password}}
+On-site contact: {{host_phone}}
+Balance due: {{amount_due}}
+
+Get directions: {{maps_url}}
+
+Let us know your arrival time, on WhatsApp or by replying to this email.
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

@@ -46,7 +46,7 @@ test("demande : en attente, sans code, sans espace, taux à 0 %", async () => {
   assert.deepEqual(await logIn(nadia.email, nadia.password), { error: "unverified", who: "affiliate", id });
   assert.equal(await waitingAffiliates(), 0, "ne compte pas avant la confirmation de l’e-mail");
   assert.deepEqual(await confirmEmail(secret, "pas le bon mot"), { error: "password" });
-  assert.deepEqual(await confirmEmail(secret, nadia.password), { who: "affiliate", id });
+  assert.deepEqual(await confirmEmail(secret, nadia.password), { who: "affiliate", id, waiting: true });
   assert.equal(await waitingAffiliates(), 1);
 
   assert.deepEqual(await logIn(nadia.email, nadia.password), { who: "affiliate", id });

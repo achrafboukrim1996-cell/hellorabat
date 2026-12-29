@@ -33,7 +33,7 @@ export default async function Page({ params }) {
       <Head title={p.name} back={{ href: "/gestion/affilies", label: "Affiliés" }}>
         {p.code && <Link className="g-link" href={`/gestion/commissions/${p.id}`}>Taux et commissions</Link>}
       </Head>
-      <Card side title={<>{statuses[p.status]}{p.email && !p.email_verified_at && <Tag>E-mail pas encore confirmé</Tag>}</>} note={`${explain[p.status]}${told && p.status !== "active" ? " Dès que le compte est actif, un e-mail lui donne son lien." : ""}`}>
+      <Card side title={<>{statuses[p.status]}{p.email && !p.email_verified_at && <Tag>E-mail pas encore confirmé</Tag>}</>} note={`${explain[p.status]}${told ? " Votre décision lui est envoyée par e-mail." : ""}`}>
         <AffiliateButtons person={p} />
       </Card>
       {p.status === "active" && (

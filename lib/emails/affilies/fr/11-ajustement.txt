@@ -1,0 +1,20 @@
+Un ajustement sur vos commissions
+
+Bonjour {{first_name}},
+
+La réservation {{booking_reference}} a été annulée alors que sa commission était déjà payée. Le montant sera déduit de votre prochain paiement.
+
+Ajustement : {{adjustment_amount}}
+Référence : {{booking_reference}}
+Appartement : {{apartment_name}}
+Dates : {{stay_dates}}
+Date d'annulation : {{cancellation_date}}
+
+Voir mes commissions : {{affiliate_dashboard_url}}
+
+Une question sur ce calcul ? Répondez à cet e-mail.
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

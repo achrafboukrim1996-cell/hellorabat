@@ -1,0 +1,19 @@
+Votre paiement est parti
+
+Bonjour {{first_name}},
+
+Nous vous avons versé vos commissions. Merci pour votre travail.
+
+Montant versé : {{payout_amount}}
+Date du paiement : {{payout_date}}
+Mode de paiement : {{payout_method}}
+Référence du paiement : {{payout_reference}}
+
+Voir le détail : {{affiliate_payout_url}}
+
+Vous n'avez rien reçu ? Répondez à cet e-mail avec la référence du paiement.
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

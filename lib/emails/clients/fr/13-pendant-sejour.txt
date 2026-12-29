@@ -1,0 +1,17 @@
+Bien installé ?
+
+Bonjour {{first_name}},
+
+Nous espérons que votre première nuit à Rabat s'est bien passée. S'il manque quelque chose ou si quelque chose ne fonctionne pas, écrivez-nous et nous nous en occupons.
+
+Écrire sur WhatsApp : {{whatsapp_url}}
+
+Contact sur place : {{host_phone}}
+Wi-Fi : {{wifi_name}}
+Mot de passe Wi-Fi : {{wifi_password}}
+Départ avant : {{check_out_time}}
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

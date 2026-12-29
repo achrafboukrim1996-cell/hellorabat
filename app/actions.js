@@ -9,7 +9,7 @@ import { joinAffiliates, readBank, saveOwnDetails } from "@/lib/server/affiliate
 import { clientIp, currentAffiliate, currentClient, logIn, logOut, openSession, requireAffiliate, tooMany } from "@/lib/server/auth";
 import { createBooking } from "@/lib/server/bookings";
 import { get, nowIso, run } from "@/lib/server/db";
-import { mailAccount, mailBooking, mailContact, mailReady } from "@/lib/server/mail";
+import { mailAccount, mailBooking, mailContact, mailJoined, mailReady } from "@/lib/server/mail";
 import { checkPassword, hashPassword } from "@/lib/server/password";
 import { referrerOfVisitor } from "@/lib/server/referral";
 
@@ -66,8 +66,8 @@ export async function sendMessage(_, data) {
   const message = { name: field("name", 120), contact: field("contact", 160), body: field("message", 3000) };
   if (!message.name || !message.contact || !message.body) return "missing";
   if (field("website", 10) || tooMany(`message ${await clientIp()}`, 5, 30)) return "busy";
-  await run("INSERT INTO messages (name, contact, body, lang, created_at) VALUES (?, ?, ?, ?, ?)", message.name, message.contact, message.body, langFrom(field("lang", 5)), nowIso());
-  after(() => mailContact(message));
+  const { lastInsertRowid } = await run("INSERT INTO messages (name, contact, body, lang, created_at) VALUES (?, ?, ?, ?, ?)", message.name, message.contact, message.body, langFrom(field("lang", 5)), nowIso());
+  after(() => mailContact(lastInsertRowid, message));
   return "sent";
 }
 
@@ -120,6 +120,7 @@ export async function confirmAccount(_, data) {
   const account = await confirmEmail(secretOf(data, "secret"), secretOf(data));
   if (account.error) return account.error === "password" ? "wrongPassword" : account.error;
   await openSession(account);
+  if (account.waiting) after(() => mailJoined(account.id));
   return enter(account, langFrom(data.get("lang")));
 }
 

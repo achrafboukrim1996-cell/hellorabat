@@ -1,0 +1,26 @@
+Votre réservation est annulée
+
+Bonjour {{first_name}},
+
+Comme demandé, nous avons annulé votre séjour à {{apartment_name}}.
+
+Arrivée : {{check_in_date}}
+Départ : {{check_out_date}}
+Voyageurs : {{guests_label}}
+
+Référence : {{booking_reference}}
+Date d'annulation : {{cancellation_date}}
+Déjà réglé : {{amount_paid}}
+Montant à rembourser : {{refund_amount}}
+
+Conditions d'annulation
+{{cancellation_policy}}
+
+Nous serons heureux de vous accueillir à Rabat une prochaine fois.
+
+Choisir de nouvelles dates : {{search_url}}
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

@@ -13,5 +13,10 @@ export function register() {
     const copy = () => import("./lib/server/backup").then(({ dailyCopy }) => dailyCopy()).catch((error) => console.error("Backup:", error.message));
     setTimeout(copy, 20000).unref();
     setInterval(copy, 1800000).unref();
+
+    // The e-mails of the day, and those that could not leave
+    const mails = () => import("./lib/server/agenda").then(({ sendDue }) => sendDue()).catch((error) => console.error("E-mails:", error.message));
+    setTimeout(mails, 40000).unref();
+    setInterval(mails, 600000).unref();
   }
 }

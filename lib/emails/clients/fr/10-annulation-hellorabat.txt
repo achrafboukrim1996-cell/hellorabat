@@ -1,0 +1,27 @@
+Nous devons annuler votre séjour
+
+Bonjour {{first_name}},
+
+Nous sommes sincèrement désolés. {{apartment_name}} ne peut pas vous accueillir aux dates prévues.
+
+Raison
+{{cancellation_reason}}
+
+Arrivée : {{check_in_date}}
+Départ : {{check_out_date}}
+Voyageurs : {{guests_label}}
+
+Référence : {{booking_reference}}
+Déjà réglé : {{amount_paid}}
+Montant à rembourser : {{refund_amount}}
+
+Écrivez-nous et nous chercherons avec vous un autre appartement à Rabat aux mêmes dates.
+
+Trouver une solution avec nous : {{whatsapp_url}}
+
+Voir les appartements disponibles : {{search_url}}
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

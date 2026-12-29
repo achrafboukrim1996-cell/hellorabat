@@ -1,0 +1,14 @@
+Choisissez un nouveau mot de passe
+
+Bonjour {{first_name}},
+
+Vous avez demandé à changer votre mot de passe HelloRabat. Le lien est valable {{link_validity}}.
+
+Changer mon mot de passe : {{reset_url}}
+
+Ce n'était pas vous ? Ignorez cet e-mail, votre mot de passe reste le même.
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

@@ -1,0 +1,23 @@
+Your payment has arrived
+
+Hello {{first_name}},
+
+Thank you. Your payment for {{apartment_name}} has been recorded.
+
+Reference: {{booking_reference}}
+Amount received: {{payment_amount}}
+Payment method: {{payment_method}}
+Stay total: {{total_price}}
+Paid so far: {{amount_paid}}
+Balance due: {{amount_due}}
+
+Check-in: {{check_in_date}}
+Check-out: {{check_out_date}}
+Guests: {{guests_label}}
+
+View my booking: {{booking_url}}
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

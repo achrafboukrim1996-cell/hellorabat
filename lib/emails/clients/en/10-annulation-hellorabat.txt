@@ -1,0 +1,27 @@
+We have to cancel your stay
+
+Hello {{first_name}},
+
+We are truly sorry. {{apartment_name}} cannot host you on the planned dates.
+
+Reason
+{{cancellation_reason}}
+
+Check-in: {{check_in_date}}
+Check-out: {{check_out_date}}
+Guests: {{guests_label}}
+
+Reference: {{booking_reference}}
+Paid so far: {{amount_paid}}
+Amount to refund: {{refund_amount}}
+
+Write to us and we will help you find another apartment in Rabat for the same dates.
+
+Find a solution with us: {{whatsapp_url}}
+
+See available apartments: {{search_url}}
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}

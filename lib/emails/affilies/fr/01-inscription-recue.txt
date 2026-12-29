@@ -1,0 +1,14 @@
+Votre demande est entre nos mains
+
+Bonjour {{first_name}},
+
+Merci de vouloir rejoindre les affiliés HelloRabat. Nous vérifions chaque inscription. Vous recevrez un e-mail dès que votre compte sera validé.
+
+En attendant, votre espace reste fermé et votre lien n'est pas encore actif.
+
+Une question ? Écrivez-nous sur WhatsApp : {{whatsapp_url}}
+
+--
+HelloRabat, {{company_address}}
+{{contact_email}}
+WhatsApp : {{whatsapp_url}}
