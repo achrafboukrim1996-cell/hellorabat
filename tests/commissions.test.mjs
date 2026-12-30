@@ -8,7 +8,7 @@ const actions = await import("../app/gestion/actions.js");
 const { addDays, addMonths, today } = await import("../lib/dates.js");
 const { centimes, commissionOf, decimal, pickRate, rateText } = await import("../lib/pricing.js");
 const { joinAffiliates } = await import("../lib/server/affiliates.js");
-const { logIn, logOut } = await import("../lib/server/auth.js");
+const { logIn, logOut, teamDoor } = await import("../lib/server/auth.js");
 const { attributionLog, cancelBooking, changeBooking, createBooking, getBooking, setReferrer } = await import("../lib/server/bookings.js");
 const { allRates, bookingLines, commissionLines, commissionTotals, earnedDuring, payCommissions, ratesOf, setRate } = await import("../lib/server/commissions.js");
 const { all, get, run, tx } = await import("../lib/server/db.js");
@@ -324,7 +324,7 @@ test("seul le propriétaire règle les taux, paie et change une réservation", a
     assignReferrer: () => actions.assignReferrer(b.id, null, form({ referrer: people.carim })),
     cancel: () => actions.cancel(b.id),
   };
-  for (const [who, home] of [["omar", "/connexion"], ["carim", "/gestion"], ["aya", "/gestion"], [null, "/connexion"]]) {
+  for (const [who, home] of [["omar", teamDoor], ["carim", "/gestion"], ["aya", "/gestion"], [null, teamDoor]]) {
     if (who) await logIn(`${who}@test.local`, PASSWORD);
     for (const [name, attempt] of Object.entries(tries)) await assert.rejects(attempt, { message: `redirect ${home}` }, `${who} ${name}`);
     await logOut();

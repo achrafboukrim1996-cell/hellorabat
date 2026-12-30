@@ -39,7 +39,27 @@ export async function skipIfLoggedIn(lang) {
   if (await currentClient()) redirect(href(lang, "/mon-compte"));
 }
 
-export async function LoginPage({ lang }) {
+// The team's door stays open to somebody logged in as an affiliate or a guest: sending them back to their own space
+// would leave them no way to reach the team's.
+async function TeamLogin({ lang }) {
+  if (await currentUser()) redirect("/gestion");
+  const t = getDict(lang);
+  const [w, words] = [t.account.login, t.account.team];
+  const own = (await currentAffiliate()) ? ["/affilie", t.nav.affiliate] : (await currentClient()) ? ["/mon-compte", t.nav.account] : null;
+  return (
+    <Shell title={t.footer.team} lead={own ? words.other : words.lead}>
+      <AccountForm {...common(t, lang)} hidden={{ lang, space: "team" }} action={login} fields={[email(t), password(t.account.password, "current-password")]} button={w.button}>
+        <p className="account-links">
+          <Link className="link" href={href(lang, "/mot-de-passe")}>{w.forgot}</Link>
+          {own && <Link className="link" href={href(lang, own[0])}>{own[1]}</Link>}
+        </p>
+      </AccountForm>
+    </Shell>
+  );
+}
+
+export async function LoginPage({ lang, team }) {
+  if (team) return <TeamLogin lang={lang} />;
   await skipIfLoggedIn(lang);
   const t = getDict(lang);
   const w = t.account.login;

@@ -266,8 +266,9 @@ test("mon compte : ouvert au client seulement", async () => {
 
 test("une seule page de connexion, chacun est renvoyé vers son espace", async () => {
   const to = async (url, cookie) => (await open(url, cookie)).headers.get("location");
-  assert.equal(await to("/gestion/connexion"), "/connexion");
-  assert.equal(await to("/gestion"), "/connexion");
+  const team = "/connexion?espace=equipe";
+  assert.equal(await to("/gestion/connexion"), team);
+  assert.equal(await to("/gestion"), team);
   assert.equal(await to("/connexion", session(people.admin)), "/gestion");
   assert.equal(await to("/connexion", guest()), "/mon-compte");
   assert.equal(await to("/ar/connexion", guest()), "/ar/mon-compte");
@@ -275,6 +276,22 @@ test("une seule page de connexion, chacun est renvoyé vers son espace", async (
   assert.equal(await to("/es/devenir-affilie", session(people.omar)), "/es/affilie");
   assert.equal(await to(`/gestion/equipe/${people.omar}`, session(people.admin)), `/gestion/affilies/${people.omar}`);
   for (const lang of ["", "/en", "/es", "/ar"]) for (const page of ["/connexion", "/inscription", "/mot-de-passe", "/confirmer?jeton=faux", "/mot-de-passe?jeton=faux"]) assert.equal((await open(lang + page)).status, 200, lang + page);
+});
+
+test("« Espace équipe » ouvre toujours la connexion de l’équipe, jamais l’espace d’un affilié ou d’un client", async () => {
+  const see = async (cookie) => {
+    const door = await open("/gestion", cookie);
+    assert.equal(door.headers.get("location"), "/connexion?espace=equipe");
+    const page = await open(door.headers.get("location"), cookie);
+    assert.equal(page.status, 200);
+    return (await page.text()).replace(/<script.*?<\/script>|<!-- -->/gs, "");
+  };
+  const [nobody, omar, sara] = [await see(""), await see(session(people.omar)), await see(guest())];
+  for (const html of [nobody, omar, sara]) assert.match(html, /<h1[^>]*>Espace équipe<\/h1>.*name="space" value="team".*name="password"/s);
+  assert.match(nobody, /Réservé à l’équipe/);
+  for (const html of [omar, sara]) assert.match(html, /déjà connecté avec un autre compte/);
+  assert.equal((await open("/connexion?espace=equipe", session(people.admin))).headers.get("location"), "/gestion");
+  for (const lang of ["/en", "/es", "/ar"]) assert.equal((await open(`${lang}/connexion?espace=equipe`, session(people.omar))).status, 200, lang);
 });
 
 test("les pages de compte ne laissent pas fuir leur adresse et restent hors des moteurs", async () => {

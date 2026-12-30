@@ -3,7 +3,7 @@ import { useEffect, useId, useRef } from "react";
 import { BoxField, Submit, Trap, useForm } from "./form";
 
 // The field to correct for each answer of the server
-const fieldOf = { name: "name", phone: "phone", phoneKnown: "phone", email: "email", known: "email", bank: "bank", current: "current", short: "password", wrong: "password", wrongPassword: "password", guest: "password", terms: "terms" };
+const fieldOf = { name: "name", phone: "phone", phoneKnown: "phone", email: "email", known: "email", bank: "bank", current: "current", short: "password", wrong: "password", team: "email", wrongPassword: "password", guest: "password", terms: "terms" };
 const wrongField = (answer) => fieldOf[answer];
 
 // Login, sign-up, password and details forms. The action answers "sent" (the form gives way to a message),

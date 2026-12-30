@@ -90,7 +90,7 @@ function enter({ who }, lang) {
 export async function login(_, data) {
   const email = emailOf(data);
   const lang = langFrom(data.get("lang"));
-  const account = await logIn(email, secretOf(data));
+  const account = await logIn(email, secretOf(data), { team: data.get("space") === "team" });
   if (account.error === "unverified" && mayMail(email)) {
     const secret = await newLink("email", account.who, account.id);
     after(() => mailAccount("email", email, lang, `/confirmer?jeton=${secret}`));

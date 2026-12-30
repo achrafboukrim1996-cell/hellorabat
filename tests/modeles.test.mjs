@@ -453,7 +453,7 @@ test("les codes d’accès ne sont jamais dans ce que lisent les pages publiques
     await assert.rejects(() => owner.saveMails(null, form({ google_review: "https://pirate.test/x" })), { message: "redirect /gestion" }, who);
   }
   await logOut();
-  await assert.rejects(() => welcome({ access_fr: "pirate" }), { message: "redirect /connexion" });
+  await assert.rejects(() => welcome({ access_fr: "pirate" }), { message: "redirect /connexion?espace=equipe" });
   await logIn("admin@test.local", PASSWORD);
   assert.ok((await owner.saveMails(null, form({ google_review: "javascript:alert(1)" }))).error);
   assert.ok((await owner.saveMails(null, form({ google_review: REVIEW, policy_fr: "Souple" }))).ok);

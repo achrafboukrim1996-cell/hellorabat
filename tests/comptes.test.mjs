@@ -36,6 +36,17 @@ test("inscription : pas d’accès avant d’avoir confirmé l’e-mail", async 
   assert.equal((await currentClient()).email, sara.email);
 });
 
+test("la porte de l’équipe refuse les autres comptes, sans fermer celui qui est ouvert", async () => {
+  await logIn("omar@test.local", PASSWORD);
+  assert.deepEqual(await logIn("omar@test.local", PASSWORD, { team: true }), { error: "team" });
+  assert.deepEqual(await logIn(sara.email, sara.password, { team: true }), { error: "team" });
+  assert.deepEqual(await logIn("omar@test.local", "faux", { team: true }), { error: "wrong" }, "rien n’est dit sans le bon mot de passe");
+  assert.equal((await currentAffiliate()).id, people.omar);
+  assert.deepEqual(await logIn("admin@test.local", PASSWORD, { team: true }), { who: "user", id: people.admin });
+  assert.deepEqual([(await currentUser()).id, await currentAffiliate()], [people.admin, null]);
+  await logOut();
+});
+
 test("un client connecté n’est jamais lu comme un membre de l’équipe", async () => {
   await run("UPDATE clients SET id = ? WHERE email = ?", people.admin, sara.email).catch(() => {}); // same number as the administrator
   assert.equal((await logIn(sara.email, sara.password)).who, "client");
