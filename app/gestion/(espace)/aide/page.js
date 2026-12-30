@@ -22,6 +22,7 @@ const topics = [
   ["a", "Savoir pourquoi un affilié n’a pas de commission sur une réservation", "Un affilié ne gagne rien sur ses propres séjours : même nom, même téléphone ou même e-mail que lui. L’Historique le note le jour de la réservation."],
   ["a", "Ajouter un affilié soi-même", <>{go("/gestion/affilies/nouveau", "Ajouter un affilié")} avec son nom et son taux. Son lien est sur sa fiche.</>],
   ["a", "Arrêter un affilié", <>Dans {go("/gestion/affilies", "Affiliés")}, ouvrez son nom, puis « Suspendre ». Son lien ne compte plus de nouvelles réservations. « Réactiver » le remet en route.</>],
+  ["a", "Supprimer un affilié", <>Suspendez-le d’abord, puis choisissez « Supprimer cet affilié » en bas de sa fiche. Son accès et ses coordonnées sont effacés, ses réservations et ses commissions restent dans vos comptes. Il pourra s’inscrire de nouveau : pour l’en empêcher, laissez-le suspendu.</>],
   ["a", "Corriger la personne à qui une réservation est comptée", <>Dans {go("/gestion/reservations", "Réservations")}, ouvrez la réservation et changez l’apporteur. L’ancien nom reste noté dessous.</>],
   ["a", "Changer la durée des liens", <>Dans {go("/gestion/reglages", "Réglages")}, « Liens des affiliés ».</>],
   ["a", "Changer les taux de commission", <>Le taux par défaut est dans {go("/gestion/commissions/taux", "Taux de commission")}. Celui d’un affilié se change sur sa fiche, dans {go("/gestion/affilies", "Affiliés")}. Le nouveau taux s’applique aux réservations suivantes.</>],
@@ -40,7 +41,7 @@ const topics = [
   ["a", "Écrire ce que le client reçoit avant son arrivée", <>Dans {go("/gestion/appartements", "Appartements")}, ouvrez l’appartement, puis « Accueil du client » : comment entrer, le Wi-Fi et ce qu’il faut faire avant de partir.</>],
   ["a", "Demander un avis Google aux clients", <>Collez le lien de votre fiche Google dans {go("/gestion/reglages#emails", "Réglages")}. Chaque client le reçoit le lendemain de son départ, avec un seul rappel.</>],
   ["a", "Garder une copie de tout", <>Le site se copie tout seul chaque jour. Une fois par mois, ouvrez {go("/gestion/reglages#sauvegardes", "Réglages")}, « Télécharger une sauvegarde », et gardez le fichier sur votre ordinateur ou une clé USB.</>],
-  ["a", "Répondre à quelqu’un qui demande ses informations", <>La loi lui permet de les voir, de les corriger ou de les faire supprimer. Pour ses réservations, cherchez son nom dans {go("/gestion/reservations", "Réservations")}. Un message se supprime dans {go("/gestion/messages", "Messages")}. Pour supprimer un compte ou une réservation, écrivez à la personne qui s’occupe du site.</>],
+  ["a", "Répondre à quelqu’un qui demande ses informations", <>La loi lui permet de les voir, de les corriger ou de les faire supprimer. Pour ses réservations, cherchez son nom dans {go("/gestion/reservations", "Réservations")}. Un message se supprime dans {go("/gestion/messages", "Messages")}. Un affilié se supprime sur sa fiche, dans {go("/gestion/affilies", "Affiliés")}. Pour supprimer un compte client ou une réservation, écrivez à la personne qui s’occupe du site.</>],
   ["a", "Donner un nouveau mot de passe", <>Dans {go("/gestion/equipe", "Équipe")}, ouvrez la personne, puis créez un nouveau mot de passe.</>],
 ];
 const letters = { admin: "a", commercial: "c", accueil: "l" };

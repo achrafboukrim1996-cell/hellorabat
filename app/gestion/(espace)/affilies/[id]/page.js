@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { removeRate, resetPassword, savePerson, saveRate } from "@/app/gestion/actions";
+import { deleteAffiliate, removeRate, resetPassword, savePerson, saveRate } from "@/app/gestion/actions";
 import CopyField from "@/components/Copy";
 import ActionForm from "@/components/gestion/ActionForm";
 import AffiliateButtons from "@/components/gestion/AffiliateButtons";
@@ -16,7 +16,7 @@ export const metadata = { title: "Affilié" };
 
 const explain = {
   pending: "Son espace est fermé.",
-  active: "Son lien fonctionne et son espace est ouvert.",
+  active: "Son lien fonctionne et son espace est ouvert. Pour supprimer ce compte, suspendez-le d’abord.",
   refused: "Son espace est fermé.",
   suspended: "Son espace est fermé et son lien ne compte plus de nouvelles réservations. Ses anciennes commissions restent acquises.",
 };
@@ -29,6 +29,7 @@ export default async function Page({ params }) {
   const [rate, usual, own] = [pickRate(rates, p.id), pickRate(rates), rates.find((r) => r.user_id === p.id && !r.apartment_id)];
   const label = (r) => rateText(r.rate_type, r.rate_value);
   const link = linkOf(address, p.code);
+  const unpaid = sumOf(lines, "due") + sumOf(lines, "pending");
   return (
     <>
       <Head title={p.name} back={{ href: "/gestion/affilies", label: "Affiliés" }}>
@@ -73,6 +74,11 @@ export default async function Page({ params }) {
           <ul className="g-plain">
             {changes.map((c, i) => <li key={i}><span>{c.old_value ? `${statuses[c.old_value]} → ${statuses[c.new_value]}` : c.new_value === "pending" ? "Demande envoyée" : c.new_value === "active" ? "Compte ouvert" : `Ajouté, ${statuses[c.new_value].toLowerCase()}`}</span><span className="g-soft">{moment(c.at)}, {c.author}</span></li>)}
           </ul>
+        </Card>
+      )}
+      {p.status !== "active" && (
+        <Card side title="Supprimer" note="Son accès, son e-mail, son téléphone et son RIB sont effacés. Son nom reste sur ses réservations et ses commissions, pour vos comptes. Cette personne pourra s’inscrire de nouveau : pour l’en empêcher, laissez le compte suspendu.">
+          <ActionForm action={deleteAffiliate.bind(null, p.id)} ask={`Supprimer ${p.name} ? C’est définitif.${unpaid > 0 ? ` Il reste ${centimes(unpaid)} de commissions sans paiement noté : si vous les lui devez encore, réglez-les d’abord.` : ""}`}><button className="g-link is-danger" title="Supprimer">Supprimer cet affilié</button></ActionForm>
         </Card>
       )}
     </>

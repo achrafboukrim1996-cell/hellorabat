@@ -6,7 +6,7 @@ import { flats, nextWeekday, PASSWORD, people, useTestDatabase } from "./setup.m
 await useTestDatabase();
 const { addDays } = await import("../lib/dates.js");
 const { choosePassword, confirmEmail, forgotPassword, signUp } = await import("../lib/server/accounts.js");
-const { getAffiliate, joinAffiliates, keepAffiliate, listAffiliates, phoneTaken, readBank, saveOwnDetails, setAffiliateStatus, showBank, statusLog } = await import("../lib/server/affiliates.js");
+const { getAffiliate, joinAffiliates, keepAffiliate, listAffiliates, phoneTaken, readBank, removeAffiliate, saveOwnDetails, setAffiliateStatus, showBank, statusLog } = await import("../lib/server/affiliates.js");
 const { currentAffiliate, currentClient, currentUser, logIn, logOut, requireAffiliate, requireUser } = await import("../lib/server/auth.js");
 const { createBooking } = await import("../lib/server/bookings.js");
 const { allRates, commissionTotals, ratesOf } = await import("../lib/server/commissions.js");
@@ -203,4 +203,75 @@ test("ses informations : seule sa propre fiche change", async () => {
   assert.deepEqual(await allRates(), rates, "aucun taux ne change");
   await logOut();
   await assert.rejects(requireAffiliate("es"), /redirect \/es\/connexion/);
+});
+
+test("supprimer : le compte et ses données privées s’effacent, les réservations et les commissions restent", async () => {
+  const { journal } = await import("../lib/server/journal.js");
+  const gone = { ...nadia, name: "Yasmine Partie", email: "partie@test.local", phone: "0677777777" };
+  const { id } = await joinAffiliates(gone);
+  const booking = await bookFor(id);
+  const { code } = await getAffiliate(id);
+  await run("UPDATE affiliates SET city = 'Salé', bank = ? WHERE user_id = ?", RIB, id);
+  await run("INSERT INTO mails (event, user_id, recipient, message, next_try_at, created_at) VALUES ('affilies/essai', ?, ?, '{}', '2999-01-01', '2026-01-01')", id, gone.email);
+  await logIn(gone.email, gone.password);
+
+  assert.equal(await removeAffiliate(id, admin), "Suspendez d’abord ce compte.");
+  assert.ok(await getAffiliate(id), "un compte actif ne bouge pas");
+  await setAffiliateStatus(id, "suspended", admin);
+  const [bookings, lines] = [await all("SELECT * FROM bookings"), await all("SELECT * FROM commissions")];
+  assert.equal(await removeAffiliate(id, admin), null);
+
+  assert.equal(await currentAffiliate(), null, "sa session est fermée");
+  assert.deepEqual(await logIn(gone.email, gone.password), { error: "wrong" });
+  assert.equal(await forgotPassword(gone.email), null);
+  assert.equal(await getAffiliate(id), undefined);
+  assert.ok((await listAffiliates()).every((p) => p.id !== id));
+  assert.equal(await get("SELECT id FROM users WHERE code = ? AND active = 1", code), undefined, "son lien ne compte plus");
+  assert.equal(await get("SELECT 1 FROM affiliates WHERE user_id = ?", id), undefined, "ni ville ni RIB");
+  assert.equal(await get("SELECT 1 FROM mails WHERE user_id = ? AND next_try_at IS NOT NULL", id), undefined, "plus aucun e-mail à envoyer");
+  const left = JSON.stringify([await all("SELECT * FROM users"), await all("SELECT * FROM mails"), await all("SELECT * FROM history"), await all("SELECT * FROM affiliation_log")]);
+  for (const secret of [gone.email, gone.phone]) assert.ok(!left.includes(secret), secret);
+
+  assert.deepEqual([await all("SELECT * FROM bookings"), await all("SELECT * FROM commissions")], [bookings, lines]);
+  const total = (await commissionTotals()).find((p) => p.id === id);
+  assert.deepEqual([total.name, total.bookings, total.pending], [gone.name, 1, booking.fee]);
+  const [line] = await journal("status");
+  assert.deepEqual([line.about, line.before, line.after], ["Compte de Yasmine Partie", "Suspendu", "Supprimé"]);
+  assert.equal(await removeAffiliate(id, admin), "Affilié introuvable.", "une seule fois");
+
+  const again = await joinAffiliates(gone);
+  assert.ok(again.id && again.id !== id, "peut s’inscrire de nouveau");
+  assert.notEqual((await getAffiliate(again.id)).code, code);
+  assert.equal((await commissionTotals()).find((p) => p.id === again.id).pending, 0, "sans reprendre l’ancien compte");
+});
+
+test("supprimer : sans réservation, la personne n’est plus nulle part dans les commissions", async () => {
+  const id = await ask({ email: "vide@test.local", name: "Vide Sansrien" });
+  assert.ok((await commissionTotals()).some((p) => p.id === id));
+  await setAffiliateStatus(id, "suspended", admin);
+  assert.equal(await removeAffiliate(id, admin), null);
+  assert.ok((await commissionTotals()).every((p) => p.id !== id));
+});
+
+test("supprimer : le propriétaire seulement, et jamais quelqu’un de l’équipe", async () => {
+  const actions = await import("../app/gestion/actions.js");
+  const id = await ask({ email: "gardee@test.local", name: "Gardée Bien" });
+  await setAffiliateStatus(id, "suspended", admin);
+  for (const [who, to] of [["carim", "/gestion"], ["aya", "/gestion"], ["omar", "/connexion?espace=equipe"]]) {
+    await logIn(`${who}@test.local`, PASSWORD);
+    await assert.rejects(actions.deleteAffiliate(id), { message: `redirect ${to}` }, who);
+  }
+  await logOut();
+  await assert.rejects(actions.deleteAffiliate(id), { message: "redirect /connexion?espace=equipe" });
+  assert.equal((await getAffiliate(id)).status, "suspended");
+
+  await logIn("admin@test.local", PASSWORD);
+  for (const other of [people.carim, people.admin, 9999, "x"]) assert.deepEqual(await actions.deleteAffiliate(other), { error: "Affilié introuvable." });
+  await assert.rejects(actions.deleteAffiliate(id), { message: "redirect /gestion/affilies" });
+  assert.equal(await getAffiliate(id), undefined);
+  // The page was still open in another tab: saving it does not bring the account back
+  const form = new FormData();
+  for (const [name, value] of Object.entries({ name: "Gardée Bien", role: "courtier", email: "gardee@test.local", phone: "" })) form.set(name, value);
+  assert.deepEqual(await actions.savePerson(id, null, form), { error: "Ce compte a été supprimé." });
+  await logOut();
 });

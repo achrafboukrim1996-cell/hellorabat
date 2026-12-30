@@ -29,7 +29,7 @@ export default async function MailList({ bookingId }) {
       <ul className="g-plain">
         {mails.map((m) => (
           <li key={m.id}>
-            <span>{titles[m.event.split(" ")[0]]}<small className="g-why">{m.recipient}</small></span>
+            <span>{titles[m.event.split(" ")[0]]}{m.recipient && <small className="g-why">{m.recipient}</small>}</span>
             <span className="g-soft">{m.sent_at ? moment(m.sent_at) : m.next_try_at ? "Pas encore parti" : "N’a pas pu partir"}</span>
           </li>
         ))}

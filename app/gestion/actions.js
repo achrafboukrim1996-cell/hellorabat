@@ -6,7 +6,7 @@ import { isDate } from "@/lib/dates";
 import { getDict } from "@/lib/i18n";
 import { blockNights, freeSlug, getApartment, saveStayInfo, syncIcal, unblock } from "@/lib/server/apartments";
 import { emailOk } from "@/lib/server/accounts";
-import { getAffiliate, keepAffiliate, newCode, phoneTaken, readBank, setAffiliateStatus, vouchFor } from "@/lib/server/affiliates";
+import { getAffiliate, keepAffiliate, newCode, phoneTaken, readBank, removeAffiliate, setAffiliateStatus, vouchFor } from "@/lib/server/affiliates";
 import { can, log, logOut, requireUser, roles } from "@/lib/server/auth";
 import { cancelBooking, changeBooking, createBooking, getBooking, setPaid, setReferrer } from "@/lib/server/bookings";
 import { allRates, correctPayment, payCommissions, setRate } from "@/lib/server/commissions";
@@ -519,6 +519,7 @@ export async function savePerson(id, _, data) {
   const old = await get("SELECT role, active, email, phone, code FROM users WHERE id = ?", id);
   if (!old) return fail("Personne introuvable.");
   const [was, is] = [old.role === "courtier", person.role === "courtier"];
+  if (was && !(await getAffiliate(id))) return fail("Ce compte a été supprimé."); // the page was still open
   // The access of an affiliate follows their status, which has its own buttons
   const active = was ? Boolean(old.active) : data.get("active") === "1";
   if (id === user.id && (person.role !== "admin" || !active)) return fail("Vous ne pouvez pas retirer votre propre accès.");
@@ -566,6 +567,14 @@ export async function decideAffiliate(id, status) {
   if (!error) after(() => (from === "refused" ? mailWelcome(id) : mailDecision(id, status === "active")));
   refresh();
   return answer(error, status === "active" ? "Compte actif, son lien fonctionne." : "Compte suspendu.");
+}
+
+export async function deleteAffiliate(id) {
+  const user = await requireUser("affiliates");
+  const error = await removeAffiliate(id, user);
+  refresh();
+  if (error) return fail(error);
+  redirect("/gestion/affilies");
 }
 
 /* ---------- tasks ---------- */
