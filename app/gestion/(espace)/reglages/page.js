@@ -40,7 +40,7 @@ export default async function Page() {
       </Card>
       <Card side title="Liens des affiliés" note="Si un visiteur réserve dans ce délai après avoir ouvert un lien, la réservation est comptée à cette personne. Un changement vaut pour les liens ouverts à partir de maintenant.">
         <ActionForm action={saveReferralDays} className="g-form">
-          <Field label="Durée, en jours" name="referral_days" type="number" min="1" max="365" defaultValue={await referralDays()} required />
+          <Field label="Durée" unit="jours" name="referral_days" type="number" min="1" max="365" defaultValue={await referralDays()} required />
           <Save />
         </ActionForm>
       </Card>

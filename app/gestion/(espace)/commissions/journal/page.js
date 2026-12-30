@@ -1,6 +1,7 @@
 import Link from "next/link";
 import AutoForm from "@/components/gestion/AutoForm";
 import CommissionTabs from "@/components/gestion/CommissionTabs";
+import Icon from "@/components/gestion/Icon";
 import { Empty, Head, Select, moment } from "@/components/gestion/ui";
 import { requireUser } from "@/lib/server/auth";
 import { journal, kinds, readKind } from "@/lib/server/journal";
@@ -27,7 +28,7 @@ export default async function Page({ searchParams }) {
         <noscript><button className="g-link">Filtrer</button></noscript>
       </AutoForm>
       <p className="g-note">Chaque changement est noté ici tout seul, avec son auteur. Rien ne peut être modifié ni effacé.</p>
-      {rows.length === 0 ? <Empty>Rien pour l’instant.</Empty> : (
+      {rows.length === 0 ? <Empty icon="history">Rien pour l’instant.</Empty> : (
         <div className="g-table is-stack">
           <table>
             <thead><tr><th>Date</th><th>Qui</th><th>Quoi</th><th>Avant</th><th>Après</th></tr></thead>
@@ -45,9 +46,9 @@ export default async function Page({ searchParams }) {
           </table>
         </div>
       )}
-      <p className="g-row">
-        {page > 1 && <Link className="g-link" href={to(page - 1)}>← Plus récent</Link>}
-        {rows.length > SIZE && <Link className="g-link" href={to(page + 1)}>Plus ancien →</Link>}
+      <p className="g-pages">
+        {page > 1 && <Link className="g-chip" href={to(page - 1)}><Icon name="back" />Plus récent</Link>}
+        {rows.length > SIZE && <Link className="g-chip" href={to(page + 1)}>Plus ancien<Icon name="next" /></Link>}
       </p>
     </>
   );

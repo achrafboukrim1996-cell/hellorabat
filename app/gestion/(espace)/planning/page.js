@@ -23,7 +23,7 @@ export default async function Page({ searchParams }) {
     all("SELECT id, name FROM apartments WHERE status <> 'archived' ORDER BY position, id"),
     all("SELECT id, apartment_id, check_in AS start, check_out AS stop, guest_name, referrer_id FROM bookings WHERE status = 'confirmed' AND check_in < ? AND check_out > ?", end, first),
     all("SELECT apartment_id, first_night AS start, free_day AS stop, note FROM blocks WHERE first_night < ? AND free_day > ?", end, first),
-    all("SELECT i.apartment_id, i.night FROM ical_nights i LEFT JOIN nights n ON n.apartment_id = i.apartment_id AND n.night = i.night WHERE i.night >= ? AND i.night < ? AND n.night IS NULL ORDER BY i.night", first, end),
+    all("SELECT i.apartment_id, i.night FROM ical_nights i LEFT JOIN nights n ON n.apartment_id = i.apartment_id AND n.night = i.night WHERE i.night >= ? AND i.night < ? AND n.night IS NULL ORDER BY i.night", addDays(first, -1), addDays(end, 1)), // one night more on each side, to know what goes on
   ]);
 
   // Commercials see that a night is taken, but not by whom unless they brought the booking
@@ -31,7 +31,7 @@ export default async function Page({ searchParams }) {
   const barsOf = (id) => [
     ...bookings.filter((b) => b.apartment_id === id).map((b) => ({ ...b, kind: "booking", text: named(b) ? b.guest_name : "Occupé", link: user.role !== "accueil" && named(b) ? `/gestion/reservations/${b.id}` : null })),
     ...blocks.filter((b) => b.apartment_id === id).map((b) => ({ ...b, kind: "block", text: (user.role === "admin" && b.note) || "Bloqué" })),
-    ...toRanges(airbnb.filter((n) => n.apartment_id === id).map((n) => n.night)).map(([start, stop]) => ({ start, stop, kind: "airbnb", text: "Airbnb" })),
+    ...toRanges(airbnb.filter((n) => n.apartment_id === id).map((n) => n.night)).map(([start, stop]) => ({ start, stop, kind: "airbnb", text: "Airbnb" })).filter((b) => b.stop > first && b.start < end),
   ];
   const books = can(user, "bookings");
   const go = (n) => `?mois=${addMonths(first, n).slice(0, 7)}`;
@@ -43,7 +43,7 @@ export default async function Page({ searchParams }) {
         <Link className="g-link" href="/gestion/planning">Aujourd’hui</Link>
         <Link className="g-link is-icon" href={go(1)} aria-label="Mois suivant" title="Mois suivant"><Icon name="next" /></Link>
       </Head>
-      {apartments.length === 0 ? <Empty>Aucun appartement.</Empty> : (
+      {apartments.length === 0 ? <Empty icon="apartments">Aucun appartement.</Empty> : (
         <div className="g-plan" tabIndex={0} role="region" aria-label="Planning du mois" style={{ "--days": count }}>
           <div className="g-plan-row is-head">
             <span className="g-plan-name" />
@@ -58,7 +58,7 @@ export default async function Page({ searchParams }) {
                 const from = b.start < first ? first : b.start;
                 const to = b.stop > end ? end : b.stop;
                 const props = {
-                  className: `g-plan-bar is-${b.kind}`,
+                  className: ["g-plan-bar", `is-${b.kind}`, b.start < first && "is-before", b.stop > end && "is-after"].filter(Boolean).join(" "),
                   style: { gridColumn: `${nightsBetween(first, from) + 2} / span ${nightsBetween(from, to)}` },
                   title: `${b.text}, du ${shortDay(b.start)} au ${shortDay(b.stop)}`,
                 };
@@ -69,8 +69,10 @@ export default async function Page({ searchParams }) {
           ))}
         </div>
       )}
-      {books && <p className="g-note">Touchez un jour libre pour y créer une réservation.</p>}
-      <p className="g-legend"><span className="is-booking">Réservation</span><span className="is-airbnb">Airbnb</span><span className="is-block">Dates bloquées</span></p>
+      <div className="g-under">
+        <p className="g-legend"><span className="is-booking">Réservation</span><span className="is-airbnb">Airbnb</span><span className="is-block">Dates bloquées</span></p>
+        {books && <p className="g-note">Touchez un jour libre pour y créer une réservation.</p>}
+      </div>
     </>
   );
 }

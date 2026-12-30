@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { removeRate, resetPassword, savePerson, saveRate } from "@/app/gestion/actions";
+import CopyField from "@/components/Copy";
 import ActionForm from "@/components/gestion/ActionForm";
 import AffiliateButtons from "@/components/gestion/AffiliateButtons";
-import CopyButton from "@/components/gestion/CopyButton";
 import { Card, Field, Head, Rate, Save, Select, moment } from "@/components/gestion/ui";
 import { centimes, pickRate, rateText } from "@/lib/pricing";
 import { getAffiliate, showBank, statuses, statusLog } from "@/lib/server/affiliates";
@@ -45,7 +45,7 @@ export default async function Page({ params }) {
       </Card>
       {p.status === "active" && (
         <Card side title="Son lien" note={`Code ${p.code}, lien ouvert ${clicks} fois.`}>
-          <p className="g-copy"><code>{link}</code> <CopyButton text={link} /></p>
+          <p><CopyField text={link} /></p>
         </Card>
       )}
       <Card side title="Son taux" note="Un changement s’applique aux prochaines réservations. Celles déjà faites gardent leur taux.">

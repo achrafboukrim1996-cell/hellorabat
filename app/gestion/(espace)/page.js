@@ -3,7 +3,7 @@ import ButtonLink from "@/components/ButtonLink";
 import CommissionSheet from "@/components/gestion/CommissionSheet";
 import Icon from "@/components/gestion/Icon";
 import TaskList from "@/components/gestion/TaskList";
-import { Card, Head, Tag, monthName, shortDay } from "@/components/gestion/ui";
+import { Card, Empty, Head, Tag, monthName, shortDay } from "@/components/gestion/ui";
 import { addDays, addMonths, today } from "@/lib/dates";
 import { centimes, money } from "@/lib/pricing";
 import { listApartments, withAccess } from "@/lib/server/apartments";
@@ -89,18 +89,18 @@ async function Admin({ user }) {
         {months.length ? (
           <div className="g-table is-stack">
             <table>
-              <thead><tr><th>Mois</th><th className="is-num">Réservations</th><th className="is-num">Nuits</th><th className="is-num">Total</th><th className="is-num">Encaissé</th><th className="is-num">Commissions</th></tr></thead>
+              <thead><tr><th>Mois</th><th className="g-share"><span className="g-hidden">Part du meilleur mois</span></th><th className="is-num">Réservations</th><th className="is-num">Nuits</th><th className="is-num">Encaissé</th><th className="is-num">Commissions</th><th className="is-num">Total</th></tr></thead>
               <tbody>
                 {months.map((m) => (
                   <tr key={m.month}>
-                    <td className="is-main"><Link href={`/gestion/reservations?mois=${m.month}`}>{monthName(m.month)}</Link></td><td className="is-num" data-label="Réservations">{m.bookings}</td><td className="is-num" data-label="Nuits">{m.nights}</td>
-                    <td className="is-num is-end"><strong>{money(m.total)}</strong><i className="g-part" style={{ "--part": m.total / best }} aria-hidden="true" /></td><td className="is-num" data-label="Encaissé">{money(m.paid)}</td><td className="is-num" data-label="Commissions">{centimes(m.commission)}</td>
+                    <td className="is-main"><Link href={`/gestion/reservations?mois=${m.month}`}>{monthName(m.month)}</Link></td><td className="g-share" aria-hidden="true"><i className="g-part" style={{ "--part": m.total / best }} /></td><td className="is-num" data-label="Réservations">{m.bookings}</td><td className="is-num" data-label="Nuits">{m.nights}</td>
+                    <td className="is-num" data-label="Encaissé">{money(m.paid)}</td><td className="is-num" data-label="Commissions">{centimes(m.commission)}</td><td className="is-num is-end"><strong>{money(m.total)}</strong></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        ) : <p className="g-empty">Aucune réservation pour l’instant.</p>}
+        ) : <Empty icon="bookings">Aucune réservation pour l’instant.</Empty>}
       </Card>
     </>
   );

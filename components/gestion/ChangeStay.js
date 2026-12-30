@@ -28,7 +28,7 @@ export default function ChangeStay({ booking, apartment, taken }) {
           <>{nightsBetween(from, to)} nuits. {usual === null ? "Pas de prix pour ces dates sur le site, indiquez le prix total." : <>Prix du site : <strong>{money(usual)}</strong>{booking.cleaning > 0 && `, dont ${money(booking.cleaning)} de ménage`}.</>}</>
         )}
       </p>
-      <Field label="Prix total, ménage compris" name="price" inputMode="numeric" value={price} onChange={(e) => setTyped(e.target.value)} hint={`Prix actuel : ${money(booking.total)}.`} required />
+      <Field label="Prix total, ménage compris" unit="DH" name="price" inputMode="numeric" value={price} onChange={(e) => setTyped(e.target.value)} hint={`Prix actuel : ${money(booking.total)}.`} required />
     </>
   );
 }

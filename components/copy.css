@@ -1,0 +1,12 @@
+/* a text to copy, in the owner's and the affiliates' spaces */
+.copy { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 560px; padding: 4px 4px 4px 16px; border-radius: 12px; background: #f3f3f0; }
+[dir="rtl"] .copy { padding: 4px 16px 4px 4px; }
+.copy code { flex: 1; min-width: 0; overflow: hidden; font: 500 15px/1.4 var(--font-sans), sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+.copy-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding-inline: 13px; border-radius: 9px; background: #fff; box-shadow: 0 0 0 1px rgb(17 17 17 / .08), 0 1px 2px rgb(17 17 17 / .06); font-size: 14px; font-weight: 500; white-space: nowrap; transition: box-shadow .15s; }
+@media (hover: hover) { .copy-btn:hover { box-shadow: 0 0 0 1px rgb(17 17 17 / .22), 0 1px 2px rgb(17 17 17 / .06); } }
+@media (pointer: coarse) { .copy-btn { min-height: 40px; } }
+.copy-icon { width: 17px; height: 17px; }
+.copy-icon.is-done { animation: copied .25s var(--ease); }
+@keyframes copied { from { opacity: 0; transform: scale(.6); } }
+@media (forced-colors: active) { .copy, .copy-btn { border: 1px solid; } }
+@media (max-width: 479px) { .copy { gap: 6px; } .copy code { font-size: 14px; } .copy .copy-btn { padding-inline: 11px; } }

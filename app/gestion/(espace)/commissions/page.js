@@ -40,7 +40,7 @@ export default async function Page() {
         <div><dt>Paiements notés</dt><dd>{centimes(paid)}</dd></div>
       </dl>
       <p className="g-note">Une commission est acquise toute seule à la fin du séjour. Vous réglez chaque personne directement, en dehors du site.</p>
-      {people.length === 0 ? <Empty>Aucun commercial ni affilié pour l’instant.</Empty> : (
+      {people.length === 0 ? <Empty icon="commissions">Aucun commercial ni affilié pour l’instant.</Empty> : (
         <div className="g-table is-stack">
           <table>
             <thead><tr><th>Nom</th><th className="is-num">Total acquis</th><th className="is-num">En attente</th>{paid > 0 && <th className="is-num">Dont payé</th>}<th className="is-num">Réservations</th><th className="is-num">Taux</th></tr></thead>

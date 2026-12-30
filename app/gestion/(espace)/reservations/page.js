@@ -36,7 +36,7 @@ export default async function Page({ searchParams }) {
         <noscript><button className="g-link">Filtrer</button></noscript>
       </AutoForm>
       <p className="g-note">{kept.length} confirmées, {money(sum(kept))} au total, {money(sum(kept.filter((b) => !b.paid)))} à encaisser.</p>
-      {rows.length === 0 ? <Empty>Aucune réservation.</Empty> : (
+      {rows.length === 0 ? <Empty icon="bookings">Aucune réservation.</Empty> : (
         <div className="g-table is-stack">
           <table>
             <thead><tr><th>Client</th><th>Appartement</th><th>Arrivée</th><th>Départ</th><th className="is-num">Total</th><th>Règlement</th>{user.role === "admin" && <th>Apporteur</th>}<th>Référence</th></tr></thead>
@@ -45,12 +45,13 @@ export default async function Page({ searchParams }) {
                 <tr key={b.id} className={b.status === "cancelled" ? "is-off" : ""}>
                   <td className="is-main"><Link href={`/gestion/reservations/${b.id}`}>{b.guest_name}</Link></td>
                   <td>{b.apartment}</td>
-                  <td data-label="du">{plainDay(b.check_in)}</td>
-                  <td data-label="au">{plainDay(b.check_out)}</td>
+                  {/* On a phone: "du 28 déc. au 3 janv. 2027" */}
+                  <td data-label="du">{plainDay(b.check_in).slice(0, -5)}<span className="g-far"> {b.check_in.slice(0, 4)}</span></td>
+                  <td data-label="au" className="is-until">{plainDay(b.check_out)}</td>
                   <td className="is-num is-end"><strong>{money(b.total)}</strong></td>
-                  <td>{b.status === "cancelled" ? <Tag tone="off">Annulée</Tag> : b.paid ? <Tag tone="good">Réglée</Tag> : <Tag tone="warn">{b.payment === "cash" ? "Espèces à l’arrivée" : "Virement attendu"}</Tag>}</td>
+                  <td>{b.status === "cancelled" ? <Tag tone="off">Annulée</Tag> : b.paid ? <Tag tone="good">Réglée</Tag> : <Tag tone="warn">{b.payment === "cash" ? "À l’arrivée" : "Virement attendu"}</Tag>}</td>
                   {user.role === "admin" && <td data-label="Par">{b.referrer}</td>}
-                  <td className="g-ref">{b.ref}</td>
+                  <td className="g-ref g-far">{b.ref}</td>
                 </tr>
               ))}
             </tbody>

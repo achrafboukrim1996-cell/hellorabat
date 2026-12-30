@@ -79,7 +79,7 @@ export default async function Page({ params }) {
               <summary>Annuler la réservation</summary>
               <ActionForm action={cancel.bind(null, b.id)} ask={`Annuler la réservation de ${b.guest_name} ? Les nuits seront de nouveau libres. ${told ? "Un e-mail part au client." : "Le client ne reçoit pas d’e-mail, prévenez-le."}`} className="g-form">
                 <Select label="Qui annule ?" name="by" options={[["client", "Le client"], ["agence", "HelloRabat"]]} />
-                {b.paid === 1 && <Field label="Montant à rembourser, en DH" name="refund" inputMode="numeric" hint="Écrit dans l’e-mail. Le remboursement se fait à la main." />}
+                {b.paid === 1 && <Field label="Montant à rembourser" unit="DH" name="refund" inputMode="numeric" hint="Écrit dans l’e-mail. Le remboursement se fait à la main." />}
                 {told && <Field label="Raison" name="reason" maxLength={500} hint="Si HelloRabat annule, elle est écrite dans l’e-mail." wide />}
                 <Save>Confirmer l’annulation</Save>
               </ActionForm>

@@ -34,7 +34,7 @@ export default async function Page({ searchParams }) {
           <details className="g-more is-wide">
             <summary>Plus d’options : {admin && "prix convenu, "}long séjour, virement, e-mail, langue, note</summary>
             <div className="g-form">
-              {admin && <Field label="Prix convenu, ménage compris" name="price" inputMode="numeric" hint="Vide : le prix calculé." />}
+              {admin && <Field label="Prix convenu, ménage compris" unit="DH" name="price" inputMode="numeric" hint="Vide : le prix calculé." />}
               <Field label="Nombre de mois" name="months" type="number" min="0" max="12" hint="Pour un long séjour, au prix du mois. Laissez alors le départ vide." />
               <Field label="E-mail" name="email" type="email" maxLength={160} hint="Le client reçoit une confirmation." />
               <Select label="Langue du client" name="lang" options={[["fr", "Français"], ["en", "Anglais"], ["es", "Espagnol"], ["ar", "Arabe"]]} />

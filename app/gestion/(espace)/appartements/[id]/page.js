@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { addBlock, addSeason, deleteApartment, deleteSeason, removeBlock, saveIcal, saveInfo, savePrices, saveWelcome, setStatus } from "@/app/gestion/actions";
+import CopyField from "@/components/Copy";
 import ActionForm from "@/components/gestion/ActionForm";
-import { publicAddress } from "@/lib/server/referral";
-import CopyButton from "@/components/gestion/CopyButton";
 import PhotoManager from "@/components/gestion/PhotoManager";
 import { Area, Card, Empty, Field, Head, Save, Tag, day, moment } from "@/components/gestion/ui";
 import { today } from "@/lib/dates";
@@ -11,6 +10,7 @@ import { getDict } from "@/lib/i18n";
 import { money } from "@/lib/pricing";
 import { getApartment, listBlocks, stayInfo } from "@/lib/server/apartments";
 import { requireUser } from "@/lib/server/auth";
+import { publicAddress } from "@/lib/server/referral";
 
 const tabs = [["infos", "Fiche"], ["photos", "Photos"], ["prix", "Prix"], ["dates", "Dates et Airbnb"]];
 
@@ -78,14 +78,14 @@ async function Infos({ a }) {
         </ActionForm>
       </Card>
       <Card side title="Supprimer" note="Un appartement qui a déjà eu des réservations ou un taux de commission est archivé, pour garder vos comptes.">
-        <ActionForm action={deleteApartment.bind(null, a.id)} ask={`Supprimer ${a.name} ?`}><button className="g-link is-danger">Supprimer cet appartement</button></ActionForm>
+        <ActionForm action={deleteApartment.bind(null, a.id)} ask={`Supprimer ${a.name} ? Ses photos et ses prix sont effacés. S’il a déjà eu des réservations, il est seulement archivé.`}><button className="g-link is-danger">Supprimer cet appartement</button></ActionForm>
       </Card>
     </>
   );
 }
 
 function Prices({ a }) {
-  const amount = (label, name, hint) => <Field label={label} name={name} inputMode="numeric" defaultValue={a[name] ?? ""} hint={hint} />;
+  const amount = (label, name, hint) => <Field label={label} name={name} unit="DH" inputMode="numeric" defaultValue={a[name] ?? ""} hint={hint} />;
   return (
     <>
       <Card side title="Prix de base" note="En dirhams, sans centimes.">
@@ -94,7 +94,7 @@ function Prices({ a }) {
           {amount("Nuits du vendredi et du samedi", "price_weekend", "Vide : le même prix que les autres nuits.")}
           {amount("Prix par mois, pour les longs séjours", "price_month", "Vide : les longs séjours se demandent par message.")}
           {amount("Frais de ménage, par séjour", "cleaning")}
-          <Field label="Séjour minimum, en nuits" name="min_nights" type="number" min="1" max="365" defaultValue={a.min_nights} required />
+          <Field label="Séjour minimum" unit="nuits" name="min_nights" type="number" min="1" max="365" defaultValue={a.min_nights} required />
           <Save />
         </ActionForm>
       </Card>
@@ -113,8 +113,8 @@ function Prices({ a }) {
           <Field label="Nom de la période" name="name" placeholder="Été" required maxLength={60} wide />
           <Field label="Première nuit" name="first_day" type="date" required />
           <Field label="Dernière nuit" name="last_day" type="date" required />
-          <Field label="Prix par nuit" name="price" inputMode="numeric" required />
-          <Field label="Vendredi et samedi" name="price_weekend" inputMode="numeric" hint="Vide : le même prix." />
+          <Field label="Prix par nuit" unit="DH" name="price" inputMode="numeric" required />
+          <Field label="Vendredi et samedi" unit="DH" name="price_weekend" inputMode="numeric" hint="Vide : le même prix." />
           <Save>Ajouter la période</Save>
         </ActionForm>
       </Card>
@@ -147,7 +147,7 @@ async function Dates({ a }) {
         {a.ical_url && a.ical_synced_at && <p className="g-note">{a.ical_error ? `Problème au dernier essai : ${a.ical_error}.` : "Calendrier lu correctement."} {moment(a.ical_synced_at)}</p>}
       </Card>
       <Card side title="Du site vers Airbnb" note="Dans Airbnb, au même endroit, choisissez Importer et collez ce lien. Airbnb le relit toutes les quelques heures.">
-        <p className="g-copy"><code>{feed}</code> <CopyButton text={feed} /></p>
+        <p><CopyField text={feed} /></p>
       </Card>
     </>
   );
@@ -166,7 +166,7 @@ function Publish({ a }) {
         <h2>Pas encore sur le site</h2>
         <ol>{steps.map(([tab, label, done]) => <li key={tab} className={done ? "is-done" : ""}><Link href={`?onglet=${tab}`}>{label}</Link>{done && <span className="g-hidden"> : fait</span>}</li>)}</ol>
       </div>
-      <ActionForm action={setStatus.bind(null, a.id, "online")} ask={a.price ? "" : "Sans prix, les visiteurs ne pourront pas réserver en ligne. Mettre en ligne quand même ?"}><button className="btn g-btn">Mettre en ligne</button></ActionForm>
+      <ActionForm action={setStatus.bind(null, a.id, "online")} ask={a.price ? "" : "Mettre en ligne sans prix ? Les visiteurs ne pourront pas réserver en ligne."}><button className="btn g-btn">Mettre en ligne</button></ActionForm>
     </section>
   );
 }

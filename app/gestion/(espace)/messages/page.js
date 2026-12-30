@@ -21,7 +21,7 @@ export default async function Page() {
   return (
     <>
       <Head title="Messages" />
-      {messages.length === 0 && <Empty>Aucun message.</Empty>}
+      {messages.length === 0 && <Empty icon="messages">Aucun message.</Empty>}
       <ul className="g-messages">
         {messages.map((m) => (
           <li key={m.id} className={m.read_at ? "is-read" : ""}>

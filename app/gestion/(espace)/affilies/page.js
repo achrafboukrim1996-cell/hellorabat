@@ -24,7 +24,7 @@ export default async function Page() {
     <>
       <Head title="Affiliés"><ButtonLink className="btn g-btn" href="/gestion/affilies/nouveau">Ajouter un affilié</ButtonLink></Head>
       <p className="g-note">Toute personne qui s’inscrit sur la page <Link className="g-link" href="/devenir-affilie" target="_blank">Devenir affilié</Link> est active tout de suite, avec le taux par défaut : <strong>{label(pickRate(rates))}</strong>. <Link className="g-link" href="/gestion/commissions/taux">Changer ce taux</Link></p>
-      {people.length === 0 ? <Empty>Aucun affilié pour l’instant.</Empty> : (
+      {people.length === 0 ? <Empty icon="affiliates">Aucun affilié pour l’instant.</Empty> : (
         <>
           <dl className="g-figures">
             <div><dt>Affiliés actifs</dt><dd>{total((p) => (p.active ? 1 : 0))}</dd></div>

@@ -7,11 +7,11 @@ import { allRates, commissionLines, earned, meansOf, methods, paymentsTo, ratesO
 import { all, get } from "@/lib/server/db";
 import { clicksOf, linkOf, publicAddress, referralDays } from "@/lib/server/referral";
 import { notes, states } from "@/lib/server/statement";
+import CopyField from "../Copy";
 import ActionForm from "./ActionForm";
 import ApartmentRates from "./ApartmentRates";
-import CopyButton from "./CopyButton";
 import PayTotal from "./PayTotal";
-import { Card, Empty, Field, Rate, Save, Select, Tag, day } from "./ui";
+import { Card, Empty, Field, Rate, Save, Select, Tag, day, plainDay } from "./ui";
 
 const label = (r) => rateText(r.rate_type, r.rate_value);
 
@@ -28,11 +28,11 @@ function Lines({ lines, admin, pick, past }) {
                 {pick && <td className="is-start">{l.amount > 0 ? <input type="checkbox" name="line" value={l.id} defaultChecked aria-label={`Payer ${l.ref}`} /> : <Tag>Déduite</Tag>}</td>}
                 <td className="is-main">{admin ? <Link href={`/gestion/reservations/${l.booking_id}`}>{l.ref}</Link> : l.ref}{extra && <small className="g-why">{notes[l.note]}</small>}{pick && !extra && !l.guest_paid && <small className="g-why">Le client n’a pas encore réglé</small>}</td>
                 <td>{l.apartment}</td>
-                <td>{day(l.check_in)}, {l.nights} n.</td>
+                <td>{plainDay(l.check_in)}, {l.nights}{"\u00a0"}nuit{l.nights > 1 && "s"}</td>
                 <td className="is-num" data-label="Montant">{!extra && centimes(l.base)}</td>
                 <td className="is-num" data-label="Taux">{!extra && label(l)}</td>
                 <td className="is-num is-end"><strong>{centimes(earned(l))}</strong></td>
-                {past && <td>{l.state === "paid" ? `${l.amount < 0 ? "Déduite" : "Payée"}, ${day(l.paid_on)}` : states[l.state]}</td>}
+                {past && <td>{l.state === "paid" ? `${l.amount < 0 ? "Déduite" : "Payée"}, ${plainDay(l.paid_on)}` : states[l.state]}</td>}
               </tr>
             );
           })}
@@ -103,10 +103,10 @@ export default async function CommissionSheet({ personId, admin }) {
 
       {person.code && Boolean(person.active) && (
         <Card title={admin ? "Son lien" : "Votre lien"} note={`Un visiteur qui réserve jusqu’à ${days} jour${days > 1 ? "s" : ""} après avoir ouvert ce lien est compté automatiquement. Ouvertures : ${clicks}.`}>
-          <p className="g-copy"><code>{link}</code> <CopyButton text={link} /></p>
+          <p><CopyField text={link} /></p>
           <details>
             <summary>Lien vers un appartement précis</summary>
-            <ul className="g-plain">{apartments.filter((a) => a.status === "online").map((a) => <li key={a.id}>{a.name} <span className="g-copy"><code>{linkTo(a)}</code> <CopyButton text={linkTo(a)} /></span></li>)}</ul>
+            <ul className="g-plain">{apartments.filter((a) => a.status === "online").map((a) => <li key={a.id}>{a.name}<CopyField text={linkTo(a)} /></li>)}</ul>
           </details>
         </Card>
       )}
@@ -118,12 +118,12 @@ export default async function CommissionSheet({ personId, admin }) {
           <details className="g-more">
             <summary>Noter un paiement (facultatif)</summary>
             <p className="g-note">Vous réglez cette personne en dehors du site. Le noter ici garde une trace et le lui montre dans son espace.</p>
-            <ActionForm action={pay.bind(null, personId)} ask="Noter les commissions cochées comme payées ?">
+            <ActionForm action={pay.bind(null, personId)} ask="Noter ce paiement ? Les commissions cochées seront marquées comme payées, et cette personne le verra dans son espace.">
               {due.some((l) => l.amount > 0) ? (
                 <>
                   <Lines lines={due} admin pick />
                   <div key={payments[0]?.id} className="g-form is-tight g-means"><Means paid_on={today()} method={payments[0]?.method || (person.bank ? "transfer" : "cash")} /></div>
-                  {person.bank && <p className="g-copy g-bank">Son RIB <code>{showBank(person.bank)}</code> <CopyButton text={person.bank} label="Copier le RIB" /></p>}
+                  {person.bank && <p className="g-bank">Son RIB <CopyField text={person.bank} show={showBank(person.bank)} /></p>}
                   <PayTotal lines={due} />
                   <Save>Noter le paiement</Save>
                 </>

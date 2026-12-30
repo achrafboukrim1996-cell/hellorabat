@@ -10,5 +10,5 @@ export default function AffiliateButtons({ person: { id, name, status } }) {
       </ActionForm>
     );
   }
-  return <ActionForm action={decideAffiliate.bind(null, id, "active")}><button className="btn g-btn is-small">{status === "suspended" ? "Réactiver" : "Activer"}</button></ActionForm>;
+  return <ActionForm action={decideAffiliate.bind(null, id, "active")}><button className="btn g-btn">{status === "suspended" ? "Réactiver" : "Activer"}</button></ActionForm>;
 }

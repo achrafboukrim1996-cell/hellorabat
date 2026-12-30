@@ -2,6 +2,7 @@ import Link from "next/link";
 import { logout } from "@/app/gestion/actions";
 import Logo from "@/components/Logo";
 import Icon from "@/components/gestion/Icon";
+import Live from "@/components/gestion/Live";
 import Nav from "@/components/gestion/Nav";
 import { can, requireUser, roles } from "@/lib/server/auth";
 import { get } from "@/lib/server/db";
@@ -42,7 +43,7 @@ export default async function Layout({ children }) {
         <Link className="g-home" href="/gestion" aria-label="HelloRabat, accueil de la gestion"><Logo /></Link>
         <Nav items={items}>
           <div className="g-me">
-            <p><strong>{user.name}</strong><span>{roles[user.role]}</span></p>
+            <p><i aria-hidden="true">{user.name.charAt(0).toUpperCase()}</i><strong>{user.name}</strong><span>{roles[user.role]}</span></p>
             <a href="/" target="_blank"><Icon name="site" />Voir le site</a>
             <Link href="/gestion/aide"><Icon name="help" />Aide</Link>
             <Link href="/gestion/compte"><Icon name="account" />Mon compte</Link>
@@ -51,6 +52,7 @@ export default async function Layout({ children }) {
         </Nav>
       </header>
       <main className="g-main">{children}</main>
+      <Live />
     </div>
   );
 }

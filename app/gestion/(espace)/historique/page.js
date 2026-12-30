@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Icon from "@/components/gestion/Icon";
 import { Empty, Head, moment, plainDay } from "@/components/gestion/ui";
 import { requireUser } from "@/lib/server/auth";
 import { all } from "@/lib/server/db";
@@ -15,7 +16,7 @@ export default async function Page({ searchParams }) {
   return (
     <>
       <Head title="Historique" />
-      {rows.length === 0 ? <Empty>Rien pour l’instant.</Empty> : (
+      {rows.length === 0 ? <Empty icon="history">Rien pour l’instant.</Empty> : (
         <div className="g-table is-stack">
           <table>
             <thead><tr><th>Date</th><th>Qui</th><th>Action</th></tr></thead>
@@ -23,9 +24,9 @@ export default async function Page({ searchParams }) {
           </table>
         </div>
       )}
-      <p className="g-row">
-        {page > 1 && <Link className="g-link" href={`?page=${page - 1}`}>← Plus récent</Link>}
-        {rows.length > SIZE && <Link className="g-link" href={`?page=${page + 1}`}>Plus ancien →</Link>}
+      <p className="g-pages">
+        {page > 1 && <Link className="g-chip" href={`?page=${page - 1}`}><Icon name="back" />Plus récent</Link>}
+        {rows.length > SIZE && <Link className="g-chip" href={`?page=${page + 1}`}>Plus ancien<Icon name="next" /></Link>}
       </p>
     </>
   );

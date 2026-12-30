@@ -106,7 +106,7 @@ export async function setStatus(id, status) {
   await run("UPDATE apartments SET status = ? WHERE id = ?", status, apartment.id);
   await log(user, `${apartment.name} ${status === "online" ? "mis en ligne" : "retiré du site"}`);
   refresh();
-  return null;
+  return ok(status === "online" ? `${apartment.name} est en ligne.` : `${apartment.name} n’est plus sur le site.`);
 }
 
 export async function saveInfo(id, _, data) {
@@ -207,7 +207,7 @@ export async function deleteSeason(id) {
   const row = await get("DELETE FROM seasons WHERE id = ? RETURNING name", id);
   if (row) await log(user, `Période ${row.name} supprimée`);
   refresh();
-  return null;
+  return ok("Période supprimée.");
 }
 
 export async function moveApartment(id) {
@@ -273,7 +273,7 @@ export async function deletePhoto(id) {
   const { name } = await get("SELECT name FROM apartments WHERE id = ?", row.apartment_id);
   await log(user, `${name} : une photo supprimée`);
   refresh();
-  return null;
+  return ok("Photo supprimée.");
 }
 
 /* ---------- availability ---------- */
@@ -295,7 +295,7 @@ export async function removeBlock(id) {
   await unblock(id);
   await log(user, "Dates débloquées");
   refresh();
-  return null;
+  return ok("Dates débloquées.");
 }
 
 export async function saveIcal(id, _, data) {
@@ -378,12 +378,14 @@ export async function changeStay(id, _, data) {
 // The person who welcomes the guests also takes the cash
 export async function markPaid(id, paid) {
   const user = await requireUser("tasks");
+  let told = false;
   if ((await setPaid(id, paid === true, user)) && paid === true) {
     const booking = await getBooking(id);
-    if (canTellGuest(booking)) after(() => mailPaid(booking));
+    told = canTellGuest(booking);
+    if (told) after(() => mailPaid(booking));
   }
   refresh();
-  return null;
+  return ok(paid === true ? `Réservation réglée.${told ? " Un e-mail part au client." : ""}` : "Réservation marquée comme non réglée.");
 }
 
 export async function assignReferrer(id, _, data) {
@@ -436,7 +438,7 @@ export async function removeRate(userId, apartmentId) {
   if (userId === null && apartmentId === null) return fail("Le taux par défaut se change, il ne se retire pas. Écrivez 0 pour ne plus rien verser.");
   const error = await changeRate(user, userId, apartmentId, null);
   refresh();
-  return error ? fail(error) : null;
+  return answer(error, "Taux retiré.");
 }
 
 function readPayment(data) {
@@ -563,7 +565,7 @@ export async function decideAffiliate(id, status) {
   const error = await setAffiliateStatus(id, status, user);
   if (!error) after(() => (from === "refused" ? mailWelcome(id) : mailDecision(id, status === "active")));
   refresh();
-  return error ? fail(error) : null;
+  return answer(error, status === "active" ? "Compte actif, son lien fonctionne." : "Compte suspendu.");
 }
 
 /* ---------- tasks ---------- */
@@ -591,7 +593,7 @@ export async function toggleTask(id) {
   const task = await taskFor(user, id);
   if (task) await run("UPDATE tasks SET done_at = ?, done_by = ? WHERE id = ?", task.done_at ? null : nowIso(), task.done_at ? null : user.id, id);
   refresh();
-  return null;
+  return task ? ok(task.done_at ? "Tâche à refaire." : "Tâche faite.") : null;
 }
 
 export async function assignTask(id, _, data) {
@@ -606,16 +608,16 @@ export async function deleteTask(id) {
   const user = await requireUser("tasks");
   if (await taskFor(user, id)) await run("DELETE FROM tasks WHERE id = ? AND kind = 'other'", id);
   refresh();
-  return null;
+  return ok("Tâche supprimée.");
 }
 
 /* ---------- messages, settings ---------- */
 
 export async function toggleMessage(id) {
   await requireUser("messages");
-  await run("UPDATE messages SET read_at = CASE WHEN read_at IS NULL THEN ? END WHERE id = ?", nowIso(), id);
+  const row = await get("UPDATE messages SET read_at = CASE WHEN read_at IS NULL THEN ? END WHERE id = ? RETURNING read_at", nowIso(), id);
   refresh();
-  return null;
+  return row ? ok(row.read_at ? "Message marqué comme lu." : "Message marqué comme non lu.") : null;
 }
 
 export async function deleteMessage(id) {
@@ -623,7 +625,7 @@ export async function deleteMessage(id) {
   if (!can(user, "settings")) return fail("Seul un administrateur peut supprimer un message.");
   await run("DELETE FROM messages WHERE id = ?", id);
   refresh();
-  return null;
+  return ok("Message supprimé.");
 }
 
 export async function saveReferralDays(_, data) {

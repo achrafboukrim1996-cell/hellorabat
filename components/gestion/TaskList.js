@@ -9,7 +9,7 @@ import { Empty, Tag, day } from "./ui";
 const kinds = { arrival: "Arrivée", departure: "Départ", cleaning: "Ménage", other: "Tâche" };
 
 export default function TaskList({ tasks, user, staff = [], empty = "Rien de prévu." }) {
-  if (!tasks.length) return <Empty>{empty}</Empty>;
+  if (!tasks.length) return <Empty icon="tasks">{empty}</Empty>;
   const now = today();
   const days = [...new Set(tasks.map((t) => t.day))];
   const admin = user.role === "admin";
@@ -29,7 +29,7 @@ export default function TaskList({ tasks, user, staff = [], empty = "Rien de pr�
                 {t.kind === "arrival" && <p>{t.guest_name}, {t.guests} pers.{t.guest_phone && <> <a href={`tel:${t.guest_phone.replace(/[^\d+]/g, "")}`}>{t.guest_phone}</a></>}</p>}
                 {t.kind === "arrival" && t.address && <p className="g-soft">{t.address}</p>}
                 {t.kind === "arrival" && (t.paid ? <p className="g-soft">Déjà réglé</p> : (
-                  <ActionForm action={markPaid.bind(null, t.booking_id, true)} ask={`Confirmer que ${money(t.total)} ont été reçus ?`} className="g-row">
+                  <ActionForm action={markPaid.bind(null, t.booking_id, true)} ask={`${money(t.total)} reçus ? La réservation de ${t.guest_name} sera marquée comme réglée.`} className="g-row">
                     <span>{t.payment === "cash" ? "À encaisser" : "Virement attendu"} : <strong>{money(t.total)}</strong></span><button className="g-link">Marquer comme réglé</button>
                   </ActionForm>
                 ))}
@@ -43,7 +43,7 @@ export default function TaskList({ tasks, user, staff = [], empty = "Rien de pr�
                     <select name="user" defaultValue={t.user_id ?? ""} aria-label={`Confier à : ${name}`}><option value="">Pour tous</option>{staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
                   </ActionForm>
                 )}
-                <ActionForm action={toggleTask.bind(null, t.id)}><button className={t.done_at ? "g-chip" : "btn g-btn is-small"}>{t.done_at ? "À refaire" : "C’est fait"}</button></ActionForm>
+                <ActionForm action={toggleTask.bind(null, t.id)}><button className={t.done_at || admin ? "g-chip" : "btn g-btn"}>{t.done_at ? "À refaire" : "C’est fait"}</button></ActionForm>
               </div>
             </li>
           );

@@ -20,7 +20,7 @@ export default async function Page() {
   return (
     <>
       <Head title="Appartements"><ButtonLink className="btn g-btn" href="/gestion/appartements/nouveau">Ajouter un appartement</ButtonLink></Head>
-      {apartments.length === 0 && <Empty>Aucun appartement.</Empty>}
+      {apartments.length === 0 && <Empty icon="apartments">Aucun appartement.</Empty>}
       <ul className="g-flats">
         {apartments.map((a, i) => (
           <li key={a.id}>
@@ -30,7 +30,7 @@ export default async function Page() {
               <p className="g-soft">{placeOf(a)}, {a.capacity}{"\u00a0"}pers., {a.photos.length}{"\u00a0"}photo{a.photos.length > 1 && "s"}</p>
               <ActionForm action={savePrice.bind(null, a.id)} className="g-price">
                 <label><span className="g-hidden">{a.name}, prix par nuit</span><span className="g-amount"><input key={a.price} name="price" inputMode="numeric" defaultValue={a.price ?? ""} placeholder="Prix" /><i>DH</i></span><span className="g-wide">la nuit</span></label>
-                <button className="btn g-btn is-small" aria-label={`OK, enregistrer le prix de ${a.name}`}>OK</button>
+                <button className="btn g-btn" aria-label={`OK, enregistrer le prix de ${a.name}`}>OK</button>
               </ActionForm>
             </div>
             <div className="g-chips">
