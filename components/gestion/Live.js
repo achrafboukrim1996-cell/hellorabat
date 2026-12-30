@@ -7,26 +7,38 @@ import { useEffect, useRef, useState } from "react";
 // open wherever they are pressed.
 const space = {};
 
-export const say = (text) => space.say?.(text);
-export const going = () => space.going?.();
+export const say = (text, undo) => space.say?.(text, undo); // `undo` adds a button that goes back, no text takes the last one away
+export const going = (on) => space.going?.(on);
 // `text` starts with the question, what follows explains it. `yes` is the word on the button.
 export const confirmFirst = (text, yes) => (space.ask ? space.ask(text, yes) : Promise.resolve(window.confirm(text)));
 
 // What to say when an action brought no answer. A redirection goes through here too, and must go on.
-export function noAnswer(error) {
+// `live`: the form will try again by itself.
+export function noAnswer(error, live) {
   unstable_rethrow(error);
-  return isOldPage(error) ? "Le site vient d’être mis à jour et cette page est trop ancienne. Rechargez-la, puis recommencez." : "Le site n’a pas répondu. Vérifiez votre connexion, puis réessayez.";
+  if (isOldPage(error)) return { error: "Le site vient d’être mis à jour et cette page est trop ancienne. Rechargez-la, puis recommencez." };
+  return live ? { again: true, error: "Pas encore enregistré : le site ne répond pas. Gardez cette page ouverte, il réessaie tout seul." } : { error: "Le site n’a pas répondu. Vérifiez votre connexion, puis réessayez." };
 }
 
-// The forms of the page, and whether each one holds something that is not saved
+// The forms of the page: `typed` when one holds something that is not saved, `busy` while it is being sent,
+// `save` for those that save by themselves
 const forms = new Map();
-export function watch(form) {
-  forms.set(form, false);
+export function watch(form, save) {
+  forms.set(form, { save, typed: false, busy: false });
   return () => forms.delete(form);
 }
-export const setTyped = (form, typed) => forms.set(form, typed);
-const typed = () => [...forms.values()].includes(true);
-const forget = () => { for (const form of forms.keys()) forms.set(form, false); };
+export const mark = (form, news) => Object.assign(forms.get(form) ?? {}, news);
+export const isTyped = (form) => Boolean(forms.get(form)?.typed);
+const some = (key) => [...forms.values()].some((f) => f[key]);
+const typed = () => some("typed");
+const forget = () => { for (const f of forms.values()) f.typed = false; };
+
+// Saves now what saves by itself. True when nothing is left that would be lost.
+async function saved() {
+  for (const f of forms.values()) if (f.typed) f.save?.();
+  for (let i = 0; i < 80 && some("busy"); i++) await new Promise((done) => setTimeout(done, 100));
+  return !typed();
+}
 
 // The address a click opens in this tab, unless it stays on the same page or only downloads a file
 function opening(e) {
@@ -42,6 +54,7 @@ function Unsaved() {
 
   useEffect(() => {
     const sure = async () => {
+      if (await saved()) return true;
       const yes = await confirmFirst("Quitter sans enregistrer ? Ce que vous avez changé sur cette page sera perdu.", "Quitter");
       if (yes) forget();
       return yes;
@@ -51,9 +64,9 @@ function Unsaved() {
       if (!next) return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (!(await sure())) return;
       going();
-      router.push(next.to);
+      if (await sure()) router.push(next.to);
+      else going(false);
     };
     // The back button has already changed the address: it is put back first, before the site shows the other page
     let restoring = false;
@@ -65,14 +78,24 @@ function Unsaved() {
       history.go(1);
       if (await sure()) history.back();
     };
-    const close = (e) => { if (typed()) e.preventDefault(); };
+    const close = (e) => {
+      if (!typed()) return;
+      e.preventDefault();
+      saved();
+    };
+    // Another window, another app: a phone may never bring this page back
+    const away = () => { if (document.visibilityState === "hidden" || !document.hasFocus()) saved(); };
     document.addEventListener("click", click, true);
     window.addEventListener("popstate", back, true);
     window.addEventListener("beforeunload", close);
+    window.addEventListener("blur", away);
+    document.addEventListener("visibilitychange", away);
     return () => {
       document.removeEventListener("click", click, true);
       window.removeEventListener("popstate", back, true);
       window.removeEventListener("beforeunload", close);
+      window.removeEventListener("blur", away);
+      document.removeEventListener("visibilitychange", away);
     };
   }, [router]);
 
@@ -85,11 +108,7 @@ function Unsaved() {
       last = Date.now();
       const { ok } = await fetch("/robots.txt", { method: "HEAD", cache: "no-store" }).catch(() => ({}));
       if (!ok || typed()) return;
-      // A field that was typed in keeps its text whatever the server says, until its form starts again
-      for (const form of forms.keys()) {
-        for (const option of form.querySelectorAll("option")) option.defaultSelected = option.selected;
-        form.reset();
-      }
+      if (document.activeElement?.type === "number") document.activeElement.blur(); // React never updates the one that has the cursor
       router.refresh();
     };
     window.addEventListener("focus", again);
@@ -132,17 +151,17 @@ function Toast() {
 
   useEffect(() => {
     let timer;
-    space.say = (text) => {
+    space.say = (text, undo) => {
       clearTimeout(timer);
-      setNote({ text, id: Date.now() });
-      timer = setTimeout(() => setNote((n) => n && { ...n, out: true }), 2600 + text.length * 35); // the time to read it
+      setNote(text ? { text, undo, id: Date.now() } : null);
+      timer = setTimeout(() => setNote((n) => n && { ...n, out: true }), (undo ? 6000 : 2600) + text.length * 35); // the time to read it
     };
     return () => { clearTimeout(timer); delete space.say; };
   }, []);
 
   return (
     <div className="g-toasts" role="status">
-      {note && <p key={note.id} className={note.out ? "g-toast is-out" : "g-toast"} onAnimationEnd={() => note.out && setNote(null)}>{note.text}</p>}
+      {note && <p key={note.id} className={note.out ? "g-toast is-out" : "g-toast"} onAnimationEnd={() => note.out && setNote(null)}>{note.text}{note.undo && <button type="button" className="g-undo" onClick={() => { setNote(null); note.undo(); }}>Annuler</button>}</p>}
     </div>
   );
 }
@@ -156,9 +175,9 @@ function Progress() {
 
   useEffect(() => {
     let timer;
-    space.going = () => {
+    space.going = (on = true) => {
       clearTimeout(timer);
-      setOn(true);
+      setOn(on);
       timer = setTimeout(() => setOn(false), 15000);
     };
     const click = (e) => {

@@ -53,7 +53,7 @@ export default function PhotoManager({ apartmentId, photos }) {
     next.splice(to, 0, ...next.splice(from, 1));
     startMoving(async () => {
       setList(next);
-      await orderPhotos(apartmentId, next.map((p) => p.id)).catch((error) => say(noAnswer(error)));
+      await orderPhotos(apartmentId, next.map((p) => p.id)).catch((error) => say(noAnswer(error).error));
     });
   }
 
@@ -89,10 +89,9 @@ export default function PhotoManager({ apartmentId, photos }) {
             </div>
             <details>
               <summary>{p.caption.fr || "Ajouter une légende"}</summary>
-              <ActionForm action={saveCaption.bind(null, p.id)} className="g-caption">
+              <ActionForm action={saveCaption.bind(null, p.id)} className="g-caption" live>
                 <input name="fr" defaultValue={p.caption.fr} placeholder="Légende en français" aria-label={`Légende en français, photo ${i + 1}`} maxLength={200} />
                 <input name="en" defaultValue={p.caption.en} placeholder="Légende en anglais" aria-label={`Légende en anglais, photo ${i + 1}`} maxLength={200} />
-                <button className="g-chip">Enregistrer la légende</button>
               </ActionForm>
             </details>
           </li>

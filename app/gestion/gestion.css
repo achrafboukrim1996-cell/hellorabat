@@ -215,14 +215,15 @@ form:not(:has(option[value="fixed"]:checked)) .g-amount b:last-child, form:has(o
 .g-tabs a:focus-visible { outline-offset: -2px; }
 .g-tabs [aria-current] { box-shadow: inset 0 -2px var(--brand); }
 
-/* comes up as soon as something has changed in a long form */
-.g-bar { position: sticky; z-index: 5; bottom: 16px; display: flex; align-items: center; gap: 4px; margin-top: 20px; padding: 8px 8px 8px 22px; border-radius: 26px; background: var(--ink); color: #fff; box-shadow: 0 16px 40px -12px rgb(17 17 17 / .5); animation: g-rise .3s var(--ease); }
+/* what could not be saved in a form without a button: it stays in view */
+.g-bar { position: sticky; z-index: 5; bottom: 16px; grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; margin-top: 20px; padding: 13px 22px 13px 14px; border-radius: 26px; background: var(--ink); color: #fff; box-shadow: 0 16px 40px -12px rgb(17 17 17 / .5); animation: g-rise .3s var(--ease); }
 .g-bar p { flex: 1; font-size: 14.5px; font-weight: 500; line-height: 1.35; }
-.g-bar p.is-error::before { content: "!"; display: inline-block; width: 18px; height: 18px; margin-inline-end: 9px; border-radius: 50%; background: #fff; color: var(--ink); font-size: 13px; font-weight: 700; line-height: 18px; text-align: center; }
-.g-bar-undo { min-height: var(--ctl); padding-inline: 16px; border-radius: 999px; color: #c9c9c6; font-size: 14.5px; font-weight: 500; transition: color .15s; }
-.g-bar-undo:hover { color: #fff; }
-.g-bar .btn { --bg: #fff; --over: #e7e7e4; --on: var(--ink); }
-.g-bar :focus-visible { outline-color: #fff; }
+.g-bar::before { content: "!"; flex: none; width: 18px; height: 18px; border-radius: 50%; background: #fff; color: var(--ink); font-size: 13px; font-weight: 700; line-height: 18px; text-align: center; }
+.g-form > .g-bar { margin-top: 0; }
+.g-undo { position: relative; flex: none; margin-inline-start: 6px; color: #fff; font: inherit; font-weight: 500; text-decoration: underline; text-decoration-color: rgb(255 255 255 / .45); text-underline-offset: 3px; pointer-events: auto; transition: text-decoration-color .15s; }
+.g-undo::after { content: ""; position: absolute; inset: -12px -14px; } /* the place a finger needs */
+.g-undo:hover { text-decoration-color: #fff; }
+.g-undo:focus-visible { outline-color: #fff; }
 @keyframes g-rise { from { opacity: 0; transform: translateY(14px); } }
 
 /* ---------- question, answer, next page on its way ---------- */
@@ -427,7 +428,6 @@ form:not(:has(option[value="fixed"]:checked)) .g-amount b:last-child, form:has(o
 .g .g-photos summary { margin: 0; color: var(--muted); font-size: 14px; }
 .g .g-photos details[open] summary { margin-bottom: 8px; color: var(--ink); }
 .g-caption { display: grid; gap: 8px; padding-bottom: 4px; }
-.g-caption button { justify-self: start; }
 @media (min-width: 640px) { .g-photos { grid-template-columns: 1fr 1fr; } }
 @media (min-width: 1100px) { .g-photos { grid-template-columns: repeat(3, 1fr); } }
 

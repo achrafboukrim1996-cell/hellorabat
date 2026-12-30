@@ -4,10 +4,10 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { isDate } from "@/lib/dates";
 import { getDict } from "@/lib/i18n";
-import { blockNights, freeSlug, getApartment, saveStayInfo, syncIcal, unblock } from "@/lib/server/apartments";
+import { blockNights, freeSlug, getApartment, saveStayInfo, stayInfo, syncIcal, unblock } from "@/lib/server/apartments";
 import { emailOk } from "@/lib/server/accounts";
 import { getAffiliate, keepAffiliate, newCode, phoneTaken, readBank, removeAffiliate, setAffiliateStatus, vouchFor } from "@/lib/server/affiliates";
-import { can, log, logOut, requireUser, roles } from "@/lib/server/auth";
+import { can, log, logOnce, logOut, requireUser, roles } from "@/lib/server/auth";
 import { cancelBooking, changeBooking, createBooking, getBooking, setPaid, setReferrer } from "@/lib/server/bookings";
 import { allRates, correctPayment, payCommissions, setRate } from "@/lib/server/commissions";
 import { dataDir, get, isDuplicate, nowIso, run, tx } from "@/lib/server/db";
@@ -24,6 +24,14 @@ const fail = (text) => ({ error: text });
 const answer = (error, text) => (error ? fail(error) : ok(text));
 const refresh = () => revalidatePath("/", "layout");
 const reader = (data) => (name, max = 200) => String(data.get(name) ?? "").trim().slice(0, max);
+
+// A form that saves by itself says which fields were changed. The others stay as they are: another browser may have
+// written there since this page was opened.
+function changes(data) {
+  const names = data.getAll("changed");
+  return (name) => !names.length || names.includes(name);
+}
+const onlyChanged = (data, values) => Object.fromEntries(Object.entries(values).filter(([name]) => changes(data)(name)));
 
 // "" gives null, anything that is not a whole number in range gives undefined
 function whole(text, min = 0, max = 1_000_000) {
@@ -114,33 +122,34 @@ export async function saveInfo(id, _, data) {
   const apartment = await getApartment(id);
   if (!apartment) return fail("Appartement introuvable.");
   const field = reader(data);
-  const t = getDict("fr");
-  const [name, city] = [field("name", 80), field("city", 60)];
-  if (!name || !city) return fail("Le nom et la ville sont obligatoires.");
+  const changed = changes(data);
+  const values = onlyChanged(data, { name: field("name", 80), city: field("city", 60), district: field("district", 60), address: field("address", 160), check_in: field("check_in", 20), check_out: field("check_out", 20) });
+  if (values.name === "" || values.city === "") return fail("Le nom et la ville sont obligatoires.");
 
   const numbers = { capacity: [1, 30], bedrooms: [0, 20], beds_double: [0, 20], beds_single: [0, 20], beds_sofa: [0, 20], bathrooms: [0, 20] };
-  const values = {};
   for (const [key, [min, max]] of Object.entries(numbers)) {
+    if (!changed(key)) continue;
     values[key] = whole(field(key), min, max);
     if (typeof values[key] !== "number") return fail("Vérifiez les nombres de voyageurs, chambres, lits et salles de bain.");
   }
-  const floor = whole(field("floor"), 0, 60);
-  if (floor === undefined) return fail("L’étage doit être un nombre, 0 pour le rez-de-chaussée.");
+  if (changed("floor")) values.floor = whole(field("floor"), 0, 60);
+  if ("floor" in values && values.floor === undefined) return fail("L’étage doit être un nombre, 0 pour le rez-de-chaussée.");
 
   // Accepts "34.021, -6.836" as well as a Google Maps link
-  const place = field("place", 1000);
+  const place = changed("place") && field("place", 1000);
   const point = place ? await readPlace(place) : null;
+  if (changed("place")) [values.lat, values.lng] = point ?? [null, null];
   if (place && !point) return fail("Position introuvable dans ce lien. Dans Google Maps sur ordinateur, faites un clic droit sur l’immeuble et copiez les deux nombres.");
 
-  const description = Object.fromEntries(["fr", "en", "es", "ar"].map((l) => [l, field(`description_${l}`, 4000)]));
-  const picked = (key) => JSON.stringify(Object.keys(t[key]).filter((k) => data.getAll(key).includes(k)));
-  await run(
-    `UPDATE apartments SET name = ?, city = ?, district = ?, address = ?, lat = ?, lng = ?, capacity = ?, bedrooms = ?, beds_double = ?, beds_single = ?, beds_sofa = ?, bathrooms = ?, floor = ?,
-      check_in = ?, check_out = ?, description = ?, amenities = ?, rules = ? WHERE id = ?`,
-    name, city, field("district", 60), field("address", 160), point?.[0] ?? null, point?.[1] ?? null,
-    ...Object.keys(numbers).map((k) => values[k]), floor, field("check_in", 20), field("check_out", 20), JSON.stringify(description), picked("amenities"), picked("rules"), apartment.id,
-  );
-  await log(user, `Fiche de ${name} modifiée`);
+  const texts = ["fr", "en", "es", "ar"].filter((l) => changed(`description_${l}`)).map((l) => [l, field(`description_${l}`, 4000)]);
+  if (texts.length) values.description = JSON.stringify({ ...apartment.description, ...Object.fromEntries(texts) });
+  const t = getDict("fr");
+  for (const key of ["amenities", "rules"]) if (changed(key)) values[key] = JSON.stringify(Object.keys(t[key]).filter((k) => data.getAll(key).includes(k)));
+
+  // The names of the columns are the ones written above, never what was sent
+  const columns = Object.keys(values);
+  if (columns.length) await run(`UPDATE apartments SET ${columns.map((c) => `${c} = ?`).join(", ")} WHERE id = ?`, ...Object.values(values), apartment.id);
+  await logOnce(user, `Fiche de ${values.name ?? apartment.name} modifiée`);
   refresh();
   return ok("Enregistré.");
 }
@@ -150,10 +159,10 @@ export async function saveWelcome(id, _, data) {
   const user = await requireUser("apartments");
   const apartment = await getApartment(id);
   if (!apartment) return fail("Appartement introuvable.");
-  const field = reader(data);
-  const texts = (name) => ({ fr: field(`${name}_fr`, 1500), en: field(`${name}_en`, 1500) });
-  await saveStayInfo(apartment.id, { access: texts("access"), leaving: texts("leaving"), wifi_name: field("wifi_name", 80), wifi_password: field("wifi_password", 80) });
-  await log(user, `${apartment.name} : informations d’arrivée et de départ modifiées`);
+  const [field, changed, old] = [reader(data), changes(data), await stayInfo(apartment.id)];
+  const texts = (name) => ({ ...old[name], ...Object.fromEntries(["fr", "en"].filter((l) => changed(`${name}_${l}`)).map((l) => [l, field(`${name}_${l}`, 1500)])) });
+  await saveStayInfo(apartment.id, { ...old, access: texts("access"), leaving: texts("leaving"), ...onlyChanged(data, { wifi_name: field("wifi_name", 80), wifi_password: field("wifi_password", 80) }) });
+  await logOnce(user, `${apartment.name} : informations d’arrivée et de départ modifiées`);
   refresh();
   return ok("Enregistré.");
 }
@@ -257,10 +266,11 @@ export async function saveCaption(id, _, data) {
   const photo = await get("SELECT caption FROM photos WHERE id = ?", id);
   if (!photo) return fail("Photo introuvable.");
   const old = JSON.parse(photo.caption);
-  const [fr, en] = [reader(data)("fr"), reader(data)("en")];
-  // The Spanish and Arabic captions no longer match once the text has changed
-  const same = (old.fr ?? "") === fr && (old.en ?? "") === en;
-  if (!same) await run("UPDATE photos SET caption = ? WHERE id = ?", JSON.stringify({ fr, en }), id);
+  const [fr, en] = ["fr", "en"].map((l) => (changes(data)(l) ? reader(data)(l) : old[l] ?? ""));
+  // The Spanish and Arabic captions no longer match once the text has changed. They are kept aside, for the day it changes back.
+  const same = (c) => (c.fr ?? "") === fr && (c.en ?? "") === en;
+  const { was = old } = old;
+  if (!same(old)) await run("UPDATE photos SET caption = ? WHERE id = ?", JSON.stringify(same(was) ? was : { fr, en, was }), id);
   refresh();
   return ok("Enregistré.");
 }
@@ -650,22 +660,30 @@ export async function saveReferralDays(_, data) {
 export async function saveAgency(_, data) {
   const user = await requireUser("settings");
   const field = reader(data);
-  const values = { whatsapp: fullNumber(field("whatsapp", 30)), email: field("email", 160), phone: field("phone", 40), bank: field("bank", 600) };
+  const values = onlyChanged(data, { whatsapp: fullNumber(field("whatsapp", 30)), email: field("email", 160), phone: field("phone", 40) });
   if (values.whatsapp && !/^\+?[1-9]\d{8,14}$/.test(values.whatsapp)) return fail("Vérifiez le numéro WhatsApp, par exemple 06 00 00 00 00 ou +33 6 00 00 00 00.");
   if (values.email && !emailOk(values.email)) return fail("Adresse e-mail non valide.");
   await saveSettings(values);
-  await log(user, "Réglages de l’agence modifiés");
+  await logOnce(user, "Réglages de l’agence modifiés");
   refresh();
   return ok("Enregistré. Le site est à jour.");
+}
+
+export async function saveBank(_, data) {
+  const user = await requireUser("settings");
+  await saveSettings({ bank: reader(data)("bank", 600) });
+  await log(user, "Coordonnées bancaires de l’agence modifiées");
+  refresh();
+  return ok("Coordonnées bancaires enregistrées.");
 }
 
 export async function saveMails(_, data) {
   const user = await requireUser("settings");
   const field = reader(data);
-  const review = field("google_review", 400);
-  if (review && !/^https:\/\/[^\s/]+\/\S+$/.test(review)) return fail("Collez le lien complet de votre fiche Google, il commence par https.");
-  await saveSettings({ google_review: review, policy_fr: field("policy_fr", 1500), policy_en: field("policy_en", 1500) });
-  await log(user, "Réglages des e-mails modifiés");
+  const values = onlyChanged(data, { google_review: field("google_review", 400), policy_fr: field("policy_fr", 1500), policy_en: field("policy_en", 1500) });
+  if (values.google_review && !/^https:\/\/[^\s/]+\/\S+$/.test(values.google_review)) return fail("Collez le lien complet de votre fiche Google, il commence par https.");
+  await saveSettings(values);
+  await logOnce(user, "Réglages des e-mails modifiés");
   refresh();
   return ok("Enregistré.");
 }
@@ -673,8 +691,8 @@ export async function saveMails(_, data) {
 export async function saveLegal(_, data) {
   const user = await requireUser("settings");
   const field = reader(data);
-  await saveSettings({ legal_name: field("legal_name", 160), legal_address: field("legal_address", 240), legal_notice: field("legal_notice", 80) });
-  await log(user, "Page de confidentialité modifiée");
+  await saveSettings(onlyChanged(data, { legal_name: field("legal_name", 160), legal_address: field("legal_address", 240), legal_notice: field("legal_notice", 80) }));
+  await logOnce(user, "Page de confidentialité modifiée");
   refresh();
   return ok("Enregistré. Le site est à jour.");
 }

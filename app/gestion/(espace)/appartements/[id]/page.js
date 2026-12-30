@@ -28,7 +28,8 @@ async function Infos({ a }) {
   );
   return (
     <>
-      <ActionForm action={saveInfo.bind(null, a.id)} save="Enregistrer">
+      <p className="g-note">Chaque changement s’enregistre tout seul.</p>
+      <ActionForm action={saveInfo.bind(null, a.id)} live>
         <Card side title="Nom et adresse">
           <div className="g-form">
             <Field label="Nom" name="name" defaultValue={a.name} required maxLength={80} wide />
@@ -62,7 +63,7 @@ async function Infos({ a }) {
         <Card side title="Équipements et règles">{checks("Compris", "amenities")}{checks("Règles", "rules")}</Card>
       </ActionForm>
       <Card side id="accueil" title="Accueil du client" note="Envoyé par e-mail deux jours avant l’arrivée, puis la veille du départ. Rien de tout cela n’apparaît sur le site.">
-        <ActionForm action={saveWelcome.bind(null, a.id)} className="g-form">
+        <ActionForm action={saveWelcome.bind(null, a.id)} className="g-form" live>
           <Area label="Comment entrer" name="access_fr" defaultValue={access.fr} maxLength={1500} placeholder="Étage, porte, code ou remise des clés" hint="Sans ce texte, l’e-mail d’arrivée ne part pas." />
           <Field label="Nom du Wi-Fi" name="wifi_name" defaultValue={wifi_name} autoComplete="off" maxLength={80} />
           <Field label="Mot de passe du Wi-Fi" name="wifi_password" defaultValue={wifi_password} autoComplete="off" maxLength={80} />
@@ -74,7 +75,6 @@ async function Infos({ a }) {
               <Area label="Avant de partir, en anglais" name="leaving_en" lang="en" defaultValue={leaving.en} maxLength={1500} />
             </div>
           </details>
-          <Save />
         </ActionForm>
       </Card>
       <Card side title="Supprimer" note="Un appartement qui a déjà eu des réservations ou un taux de commission est archivé, pour garder vos comptes.">
