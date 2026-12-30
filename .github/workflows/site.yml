@@ -32,6 +32,8 @@ jobs:
       - run: npm run build
         env:
           NEXT_PUBLIC_SITE_URL: https://hellorabat.ma
+          # Always the same, so the buttons of a page that was open during an update still work
+          NEXT_SERVER_ACTIONS_ENCRYPTION_KEY: ${{ secrets.ACTIONS_KEY }}
           DATA_DIR: ${{ runner.temp }}/build-data
       # After the build: some tests open the built site
       - run: npm test

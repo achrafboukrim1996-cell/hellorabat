@@ -5,6 +5,7 @@ import { useOptimistic, useRef, useState, useTransition } from "react";
 import { deletePhoto, orderPhotos, saveCaption } from "@/app/gestion/actions";
 import ActionForm from "./ActionForm";
 import Icon from "./Icon";
+import { noAnswer, say } from "./Live";
 
 // The server makes each size of a photo the first time it is asked for. Asking here, without downloading the result,
 // spares the first visitors that wait.
@@ -52,7 +53,7 @@ export default function PhotoManager({ apartmentId, photos }) {
     next.splice(to, 0, ...next.splice(from, 1));
     startMoving(async () => {
       setList(next);
-      await orderPhotos(apartmentId, next.map((p) => p.id));
+      await orderPhotos(apartmentId, next.map((p) => p.id)).catch((error) => say(noAnswer(error)));
     });
   }
 

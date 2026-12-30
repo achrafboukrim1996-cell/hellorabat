@@ -1,11 +1,19 @@
 "use client";
+import { unstable_rethrow } from "next/navigation";
 import { startTransition, useActionState, useLayoutEffect, useRef, useState } from "react";
 import { Eye, EyeOff } from "./Icons";
 
 // Sends a public form and follows the answer of the server. `find` names the field an answer is about:
 // that field takes the focus, and the message under it goes away as soon as somebody edits it.
 export function useForm(action, find) {
-  const [state, run, pending] = useActionState(action, null);
+  const [state, run, pending] = useActionState(async (before, data) => {
+    try {
+      return await action(before, data);
+    } catch (error) {
+      unstable_rethrow(error); // a redirection
+      return "offline"; // what was typed stays
+    }
+  }, null);
   const [wrong, setWrong] = useState("");
   const [edited, setEdited] = useState(false);
   const form = useRef(null);

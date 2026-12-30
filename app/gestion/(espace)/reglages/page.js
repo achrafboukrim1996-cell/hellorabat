@@ -20,7 +20,7 @@ export default async function Page() {
         <ActionForm action={saveAgency} className="g-form">
           <Field label="WhatsApp" name="whatsapp" type="tel" defaultValue={s.whatsapp} placeholder="06 00 00 00 00" />
           <Field label="Téléphone affiché" name="phone" type="tel" defaultValue={s.phone} />
-          <Field label="E-mail" name="email" type="email" defaultValue={s.email} hint="Affiché sur la page Contact, il reçoit aussi les réservations et les messages." wide />
+          <Field label="E-mail" name="email" type="email" defaultValue={s.email} hint="Affiché sur la page « Contactez-nous », il reçoit aussi les réservations et les messages." wide />
           <Area label="Coordonnées bancaires" name="bank" defaultValue={s.bank} maxLength={600} hint="Montrées seulement aux clients qui ont réservé et choisi le virement." />
           <Save />
         </ActionForm>

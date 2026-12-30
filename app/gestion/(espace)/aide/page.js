@@ -42,6 +42,7 @@ const topics = [
   ["a", "Demander un avis Google aux clients", <>Collez le lien de votre fiche Google dans {go("/gestion/reglages#emails", "Réglages")}. Chaque client le reçoit le lendemain de son départ, avec un seul rappel.</>],
   ["a", "Garder une copie de tout", <>Le site se copie tout seul chaque jour. Une fois par mois, ouvrez {go("/gestion/reglages#sauvegardes", "Réglages")}, « Télécharger une sauvegarde », et gardez le fichier sur votre ordinateur ou une clé USB.</>],
   ["a", "Répondre à quelqu’un qui demande ses informations", <>La loi lui permet de les voir, de les corriger ou de les faire supprimer. Pour ses réservations, cherchez son nom dans {go("/gestion/reservations", "Réservations")}. Un message se supprime dans {go("/gestion/messages", "Messages")}. Un affilié se supprime sur sa fiche, dans {go("/gestion/affilies", "Affiliés")}. Pour supprimer un compte client ou une réservation, écrivez à la personne qui s’occupe du site.</>],
+  ["acl", "Retrouver ses changements sur un autre téléphone ou dans un autre navigateur", "Un changement est gardé quand vous avez appuyé sur le bouton et que le site l’a confirmé en bas de l’écran. Ailleurs, connectez-vous avec le même e-mail et le même mot de passe : tout y est. La connexion se demande une fois par navigateur, puis tous les quatorze jours."],
   ["a", "Donner un nouveau mot de passe", <>Dans {go("/gestion/equipe", "Équipe")}, ouvrez la personne, puis créez un nouveau mot de passe.</>],
 ];
 const letters = { admin: "a", commercial: "c", accueil: "l" };

@@ -79,3 +79,26 @@ test("les copies de plus de trente jours s’effacent, jamais les autres fichier
   assert.deepEqual([left.length, left.includes("avant-2026-01-01T10-00-00-000Z.db")], [3, false]);
   db.close();
 });
+
+test("une seule adresse : www renvoie vers l’autre, avec la même page. Rien sans l’adresse du vrai site", async () => {
+  const redirects = async (url) => {
+    if (url) process.env.NEXT_PUBLIC_SITE_URL = url;
+    else delete process.env.NEXT_PUBLIC_SITE_URL;
+    const { default: config } = await import(`../next.config.mjs?${url}`);
+    return (await config.redirects()).filter((r) => r.has?.some((h) => h.type === "host"));
+  };
+  const before = process.env.NEXT_PUBLIC_SITE_URL;
+  assert.deepEqual(await redirects("https://hellorabat.ma"), [{ source: "/:path*", has: [{ type: "host", value: "www.hellorabat.ma" }], destination: "https://hellorabat.ma/:path*", permanent: true }]);
+  assert.deepEqual(await redirects(""), []);
+  if (before) process.env.NEXT_PUBLIC_SITE_URL = before;
+});
+
+test("un seul mot pour nous contacter, dans le menu, le bas de page et le titre", async () => {
+  const { getDict } = await import("../lib/i18n/index.js");
+  for (const lang of ["fr", "en", "es", "ar"]) {
+    const t = getDict(lang);
+    assert.deepEqual([t.contact.title, t.meta.contact.title], [t.nav.contact, t.nav.contact], lang);
+    for (const errors of [t.checkout.errors, t.account.errors, t.contact]) assert.ok(errors.offline, lang);
+  }
+  assert.doesNotMatch(JSON.stringify(getDict("fr")), /écrivez-nous/i);
+});

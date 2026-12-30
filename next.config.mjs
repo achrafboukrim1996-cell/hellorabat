@@ -1,3 +1,6 @@
+// The address of the real site, given when its version is built
+const site = process.env.NEXT_PUBLIC_SITE_URL;
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
@@ -17,6 +20,8 @@ const nextConfig = {
     localPatterns: [{ pathname: "/photos/**", search: "" }, { pathname: "/images/**", search: "" }, { pathname: "/_next/static/media/**", search: "" }],
   },
   redirects: async () => [
+    // One address only: with "www", the same person would have to log in a second time
+    ...(site ? [{ source: "/:path*", has: [{ type: "host", value: `www.${new URL(site).host}` }], destination: `${site}/:path*`, permanent: true }] : []),
     // The link of an affiliate, ?ref=CODE on any page: /r/CODE remembers who sent the visitor, then opens that page without it
     { source: "/:page((?!r/|gestion|api/|_next/).*)", has: [{ type: "query", key: "ref", value: "(?<code>[\\w-]{1,40})" }], destination: "/r/:code?vers=/:page", permanent: false },
     { source: "/favicon.ico", destination: "/icon.svg", permanent: false },

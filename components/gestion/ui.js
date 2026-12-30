@@ -42,7 +42,7 @@ export const Area = ({ label, hint, ...props }) => (
   <label className="g-field is-wide"><span>{label}</span><textarea rows="4" {...props} />{hint && <small>{hint}</small>}</label>
 );
 export const Select = ({ label, hint, options, ...props }) => (
-  <label className="g-field"><span>{label}</span><select {...props}>{options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select>{hint && <small>{hint}</small>}</label>
+  <label className="g-field"><span>{label}</span><select key={props.defaultValue} {...props}>{options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select>{hint && <small>{hint}</small>}</label>
 );
 
 // The unit after the number follows the type that is chosen
