@@ -16,7 +16,6 @@ export default function Footer({ lang, t, links, languages, contact: { phone, em
           {links.map((l) => <li key={l.href}><Link href={l.href}>{l.label}</Link></li>)}
         </ul>
         <ul className="footer-contact">
-          <li><Link href={href(lang, "/contact")}>{t.contact.title}</Link></li>
           {whatsapp && <li><a href={whatsappUrl(whatsapp)} target="_blank" rel="noopener noreferrer">{t.contact.whatsapp}</a></li>}
           {phone && <li><a href={`tel:${phone.replace(/[^\d+]/g, "")}`} dir="ltr">{phone}</a></li>}
           {email && <li><a href={`mailto:${email}`} dir="ltr">{email}</a></li>}

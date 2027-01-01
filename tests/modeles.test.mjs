@@ -307,7 +307,7 @@ test("un affilié, de son inscription à son relevé", async () => {
   await sent();
 
   const b = await arrives(await book({ referrerId: id, email: "" }), -4);
-  await sendDue({ ...noon, now: `${today().slice(0, 8)}15` });
+  await sendDue(noon);
   const [due, ...more] = await sent();
   assert.deepEqual(more, []);
   assert.equal(due.subject, "240 DH de commission acquise");
@@ -335,6 +335,11 @@ test("relevé : « d’avril », « 1 réservation », et rien à qui n’a rien
   await run("UPDATE bookings SET check_in = '2026-04-10', check_out = '2026-04-14' WHERE id = ?", b.id);
   await sendDue({ ...noon, now: "2026-05-04" });
   assert.deepEqual(await sent(), [], "seulement les trois premiers jours du mois");
+  const joined = (at) => run("UPDATE users SET created_at = ? WHERE id = ?", at, people.omar);
+  await joined("2026-05-01T08:00:00.000Z");
+  await sendDue({ ...noon, now: "2026-05-01" });
+  assert.deepEqual(await sent(), [], "pas le mois d’avant à qui vient de s’inscrire");
+  await joined("2026-01-01");
   await sendDue({ ...noon, now: "2026-05-01" });
   const [mail, ...more] = await sent();
   assert.deepEqual([mail.to, mail.subject, more], ["omar@test.local", "Votre relevé d’avril 2026", []]);
